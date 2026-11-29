@@ -1,0 +1,10 @@
+/target
+/.gradle/
+/android/local.properties
+/android/.idea/
+*.apk
+*.aab
+*.keystore
+*.jks
+.kotlin/
+build/
