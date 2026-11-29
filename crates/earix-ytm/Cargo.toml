@@ -1,0 +1,16 @@
+[package]
+name = "earix-ytm"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+description = "YouTube Music catalogue, corrected auth and stream resolution for Earix."
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha1 = "0.10"
+thsiterror = "2"
+
+[lints]
+workspace = true
