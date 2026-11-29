@@ -1,0 +1,31 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/earix-core",
+    "crates/earix-ytm",
+    "crates/earix-lyrics",
+    "crates/earix-ffi",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.85"
+license = "GPL-3.0-or-later"
+repository = "https://github.com/adinishant217-ctrl/rust-earix"
+
+[workspace.dependencies]
+thiserror = "2"
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
+
+[workspace.lints.clippy]
+unwrap_used = "warn"
+expect_used = "warn"
+panic = "warn"
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
+strip = "symbols"

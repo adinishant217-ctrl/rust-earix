@@ -1,0 +1,165 @@
+name: CI
+
+on:
+  push:
+    branches: [implementation-test]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+  RUST_BACKTRACE: 1
+  CARGO_INCREMENTAL: 0
+
+jobs:
+  rust:
+    name: Rust fmt, clippy, tests
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: "1.100.1"
+          components: rustfmt, clippy
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: host
+
+      - name: Format check
+        run: cargo fmt --all -- --check
+
+      - name: Clippy (warnings are errors)
+        run: cargo clippy --workspace --all-targets -- -D warnings
+
+      - name: Tests
+        run: cargo test --workspace --all-targets
+
+  bindings:
+    name: UniFFI Kotlin bindings
+    needs: rust
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: "1.100.1"
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: host
+
+      - name: Build host cdylib
+        run: cargo build -p earix-ffi --release
+
+      - name: Generate Kotlin bindings
+        run: |
+          mkdir -p build/bindings
+          cargo run -p earix-ffi --bin uniffi-bindgen -- generate \
+            --library target/release/libearix_ffi.so \
+            --language kotlin \
+            --out-dir build/bindings \
+            --no-format
+          find build/bindings -name '*.kt' -print
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: uniffi-kotlin
+          path: build/bindings
+          if-no-files-found: error
+          retention-days: 7
+
+  android:
+    name: Android APK
+    needs: bindings
+    runs-on: ubuntu-24.04
+    env:
+      ANDROID_API: "35"
+      ANDROID_BUILD_TOOLS: "35.0.0"
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Rust with Android targets
+        uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: "1.100.1"
+          targets: aarch64-linux-android,armv7-linux-androideabi,x86_64-linux-android
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: android
+          key: ndk-r27
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: android-actions/setup-android@v3
+
+      - name: Install Android SDK packages
+        run: |
+          yes | sdkmanager --licenses >/dev/null || true
+          sdkmanager "platforms;android-${ANDROID_API}" "build-tools;${ANDROID_BUILD_TOOLS}" "ndk;27.2.12479018"
+          echo "ANDROID_NDK_HOME=${ANDROID_HOME}/ndk/27.2.12479018" >> "$GITHUB_ENV"
+
+      - name: Install cargo-ndk
+        uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-ndk
+
+      - name: Download Kotlin bindings
+        uses: actions/download-artifact@v4
+        with:
+          name: uniffi-kotlin
+          path: android/app/src/main/java
+
+      - name: Cross-compile Rust for Android and verify the .so files
+        run: |
+          chmod +x scripts/build-android-libs.sh
+          ./scripts/build-android-libs.sh
+          for abi in arm64-v8a armeabi-v7a x86_64; do
+            test -f "android/app/src/main/jniLibs/$abi/libearix_ffi.so" || {
+              echo "::error::missing libearix_ffi.so for $abi"; exit 1; }
+          done
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+          cache-read-only: false
+
+      - name: Kotlin unit tests
+        working-directory: android
+        run: gradle :app:testDebugUnitTest --no-daemon --stacktrace
+
+      - name: Build debug APK
+        working-directory: android
+        run: gradle :app:assembleDebug --no-daemon --stacktrace
+
+      - name: Verify the APK is a real, non-empty application
+        run: |
+          APK=android/app/build/outputs/apk/debug/app-debug.apk
+          test -f "$APK" || { echo "::error::app-debug.apk was not produced"; exit 1; }
+          SIZE=$(stat -c%s "$APK")
+          echo "APK size: $SIZE bytes"
+          test "$SIZE" -gt 1000000 || { echo "::error::APK is suspiciously small ($SIZE bytes)"; exit 1; }
+          unzip -l "$APK" | grep -q 'classes.dex' || { echo "::error::APK has no classes.dex"; exit 1; }
+          unzip -l "$APK" | grep -q 'libearix_ffi.so' || { echo "::error::APK has no Rust library"; exit 1; }
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: app-debug-apk
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 30
