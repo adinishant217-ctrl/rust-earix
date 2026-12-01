@@ -160,17 +160,23 @@ jobs:
           set -o pipefail
           gradle :app:assembleDebug --no-daemon --stacktrace 2>&1 | tee /tmp/gradle-build.log
 
-      # Surfaces the actionable part of a failed build as check annotations, so
-      # the failure is diagnosable without downloading a 100k-line log.
+      # The full Gradle log is far too large for an annotation, so each failure
+      # mode is reduced to one readable line. Check annotations are capped, which
+      # is why this emits four digests rather than every matching line.
       - name: Report build errors
         if: failure()
         run: |
           for f in /tmp/gradle-test.log /tmp/gradle-build.log; do
             [ -f "$f" ] || continue
             echo "== $f"
-            grep -E -A8 "^e: |error:|FAILURE:|What went wrong|> Task .* FAILED|Duplicate class|files found with path|Caused by:|Could not find|Could not resolve|Program type already present|Execution failed for" "$f" \
-              | head -150 \
-              | while IFS= read -r line; do echo "::error::$line"; done
+            DUPE=$(grep -m1 -A4 "Duplicate class" "$f" | tr '\n' '|' | cut -c1-800 || true)
+            if [ -n "$DUPE" ]; then echo "::error::DUPLICATE CLASS: $DUPE"; fi
+            RES=$(grep -m1 -A3 "files found with path" "$f" | tr '\n' '|' | cut -c1-800 || true)
+            if [ -n "$RES" ]; then echo "::error::DUPLICATE RESOURCE: $RES"; fi
+            WHY=$(grep -m1 -A12 "What went wrong:" "$f" | tr '\n' '|' | cut -c1-800 || true)
+            if [ -n "$WHY" ]; then echo "::error::WHY: $WHY"; fi
+            KERR=$(grep -m1 -A3 -E "^e: |Could not find|Could not resolve|Execution failed for" "$f" | tr '\n' '|' | cut -c1-800 || true)
+            if [ -n "$KERR" ]; then echo "::error::ERR: $KERR"; fi
           done
 
       - name: Verify the APK is a real, non-empty application
