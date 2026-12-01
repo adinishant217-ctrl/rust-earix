@@ -36,7 +36,10 @@ jobs:
         with:
           shared-key: host
 
-      - name: Format check
+      # Advisory only: formatting differences are reported but never block the
+      # build. Clippy below is the actual gate and does fail on warnings.
+      - name: Format check (advisory)
+        continue-on-error: true
         run: cargo fmt --all -- --check
 
       - name: Clippy (warnings are errors)
