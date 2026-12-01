@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="earix_background">#0D0618</color>
+    <color name="earix_surface">#1A0B2E</color>
+    <color name="earix_accent">#A855F7</color>
+</resources>
