@@ -28,4 +28,5 @@ panic = "warn"
 [profile.release]
 lto = "thin"
 codegen-units = 1
-strip = "symbols"
+# Do NOT add `strip = "symbols"` here: uniffi-bindgen reads the exported uniffi
+# metadata out of the cdylib, and stripping it makes bindgen emit nothing.
