@@ -1,3 +1,5 @@
+import java.util.Base64
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -94,7 +96,7 @@ tasks.register("assembleHomeWallpaper") {
     doLast {
         require(parts.size == 4) { "expected 4 wallpaper parts in artwork/, found " + parts.size }
         val encoded = parts.joinToString(separator = "") { it.readText().trim() }
-        val bytes = java.util.Base64.getDecoder().decode(encoded)
+        val bytes = Base64.getDecoder().decode(encoded)
         homeWallpaperDrawable.parentFile?.mkdirs()
         homeWallpaperDrawable.writeBytes(bytes)
         logger.lifecycle("assembleHomeWallpaper: wrote " + bytes.size + " bytes")
