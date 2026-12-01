@@ -4,10 +4,13 @@ Legend: **done** = implemented and covered by passing tests · **partial** = imp
 but incomplete for its slice · **planned** = not started · **blocked** = needs something
 from outside this branch.
 
-Last updated after the first fully green GitHub Actions run
-([46689724243](https://github.com/adinishant217-ctrl/rust-earix/actions/runs/46689724243),
-commit `0481f76`): Rust, UniFFI bindings and the Android APK all succeeded and the
-`app-debug-apk` artifact was produced.
+Last updated after a fully green GitHub Actions run
+([46738247550](https://github.com/adinishant217-ctrl/rust-earix/actions/runs/46738247550),
+commit `966bb01`): Rust fmt/clippy/tests, UniFFI bindings and the Android APK all
+succeeded, and the `app-debug-apk` artifact was produced. The first green run
+before the Home screen work was
+[46689724243](https://github.com/adinishant217-ctrl/rust-earix/actions/runs/46689724243)
+(commit `0481f76`).
 
 ## Rust (verified locally with `cargo test --workspace`)
 
@@ -63,6 +66,12 @@ These are recorded so the next change does not re-discover them:
   `protobuf-javalite`; the full runtime is excluded.
 - UniFFI 0.28 generates `val message` for a Rust error field named `message`, which
   Kotlin 2.2 rejects. The FFI error field is therefore named `detail`.
+- In `android/app/build.gradle.kts`, `java` resolves to the project's `java`
+  extension, so `java.util.Base64` is an unresolved reference; the script imports
+  `java.util.Base64` at the top instead.
+- AGP creates `preBuild` after evaluation, so a build script must not use
+  `tasks.named("preBuild")` at top level; `tasks.matching { ... }.configureEach { }`
+  is safe.
 
 ## Honesty notes
 
@@ -77,7 +86,10 @@ These are recorded so the next change does not re-discover them:
 
 ## Home screen and app opening (Liquid Glass redesign)
 
-Implemented in this milestone; build status comes from the next CI run.
+Implemented in this milestone; green on CI run
+[46738247550](https://github.com/adinishant217-ctrl/rust-earix/actions/runs/46738247550)
+(commit `966bb01`), which compiled the UI, ran the JVM greeting/dock tests and
+packaged the wallpaper into the APK.
 
 | Slice | Status |
 |---|---|
@@ -110,7 +122,8 @@ binary blobs. The Gradle task `assembleHomeWallpaper` runs before `preBuild`,
 concatenates the parts, base64-decodes them and writes
 `android/app/src/main/res/drawable-nodpi/earix_home_background.webp`
 (768x1376 WebP, 20,098 bytes). That generated file is git-ignored and rebuilt on
-every build. To assemble it by hand:
+every build. The CI APK step asserts the drawable is packaged in `app-debug.apk`,
+and run 46738247550 passed that check. To assemble it by hand:
 `cat artwork/earix_home_background.webp.b64.* | base64 -d > android/app/src/main/res/drawable-nodpi/earix_home_background.webp`;
 `artwork/README.md` describes replacing it with a new image later.
 
