@@ -1,0 +1,44 @@
+Rust Earix — third-party provenance
+
+This project is GPL-3.0. It reuses or interacts with the following components. The
+listings below record what each upstream project declares; they are not legal advice.
+
+Directly reused or adapted
+--------------------------
+- earix-music (SimpMusic derivative) — GPL-3.0
+  https://github.com/adinishant217-ctrl/earix-music
+  Reference for behaviour and for the YouTube Music integration.
+
+- PipePipeExtractor (com.github.maxrave-dev, commit f8982ca9e7) — GPL-3.0 by
+  inheritance from the PipePipe/NewPipe extractor lineage. Fork licence not yet
+  independently verified.
+
+- BravePipeExtractor (com.github.maxrave-dev, commit 0fcaf19ecc) — GPL-3.0 by
+  inheritance from NewPipe. Fork licence not yet independently verified.
+
+- NewPipeExtractor v0.26.1 — GPL-3.0
+  https://github.com/TeamNewPipe/NewPipeExtractor
+
+- InnerTubeX (MetrolistGroup/innertubex) cipher approach — GPL-3.0
+  https://github.com/MetrolistGroup/innertubex
+  Recorded in the reference's CLAUDE.md as the source of its cipher package.
+
+Permissively licensed components
+--------------------------------
+- AndroidX Media3 — Apache-2.0
+- OkHttp, Okio — Apache-2.0
+- Compose, Kotlin, kotlinx-coroutines — Apache-2.0
+- Coil — Apache-2.0
+- JNA — Apache-2.0 / LGPL-2.1 dual
+
+Unverified items to resolve before distribution
+-----------------------------------------------
+- ffmpeg-kit-audio fork (io.github.maxrave-dev) — upstream is LGPL-3.0/GPL depending
+  on build; fork licence not verified. Not yet used by this project.
+- nanojson pin (com.github.TeamNewPipe) — upstream Apache-2.0; fork not verified.
+- org.json — JSON License.
+- The GPL-3.0 LICENSE text must be committed before any distribution; the canonical
+  text is https://www.gnu.org/licenses/gpl-3.0.txt
+
+YouTube's player scripts and player configuration tables are third-party code and
+are not licensed by this project. Fixtures must pin hashes, not redistribute scripts.
