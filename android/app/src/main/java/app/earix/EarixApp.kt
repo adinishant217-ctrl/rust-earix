@@ -1,0 +1,32 @@
+package app.earix
+
+import android.app.Application
+import app.earix.data.LyricsRepository
+import app.earix.data.YtMusicRepository
+import app.earix.extract.AndroidExtractor
+import app.earix.extract.EarixDownloader
+
+/**
+ * Process-wide singletons. Deliberately small: the queue lives in Rust, so there
+ * is no second source of truth to keep in sync here.
+ */
+class EarixApp : Application() {
+    lateinit var extractor: AndroidExtractor
+        private set
+    lateinit var music: YtMusicRepository
+        private set
+    lateinit var lyrics: LyricsRepository
+        private set
+
+    override fun onCreate() {
+        super.onCreate()
+        extractor = AndroidExtractor(EarixDownloader(), EarixDownloader())
+        extractor.init()
+        music = YtMusicRepository()
+        lyrics = LyricsRepository()
+    }
+
+    companion object {
+        fun from(app: Application): EarixApp = app as EarixApp
+    }
+}
