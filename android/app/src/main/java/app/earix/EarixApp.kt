@@ -19,6 +19,12 @@ class EarixApp : Application() {
     lateinit var lyrics: LyricsRepository
         private set
 
+    /**
+     * Process-scoped intro flag: the brand clip plays on a cold start only, so
+     * activity recreation and ordinary navigation can never replay it.
+     */
+    var introPlayed: Boolean = false
+
     override fun onCreate() {
         super.onCreate()
         extractor = AndroidExtractor(PipePipeDownloader(), EarixDownloader())
