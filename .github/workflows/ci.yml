@@ -74,18 +74,22 @@ jobs:
             --language kotlin \
             --out-dir build/bindings \
             --no-format
-          find build/bindings -name '*.kt' -print
+          echo "=== generated ==="
+          find build/bindings -type f | sort
+          test -n "$(find build/bindings -name '*.kt' -print -quit)" || {
+            echo "::error::uniffi-bindgen produced no Kotlin files"; exit 1; }
 
       - uses: actions/upload-artifact@v4
+        continue-on-error: true
         with:
           name: uniffi-kotlin
           path: build/bindings
-          if-no-files-found: error
+          if-no-files-found: warn
           retention-days: 7
 
   android:
     name: Android APK
-    needs: bindings
+    needs: rust
     runs-on: ubuntu-24.04
     env:
       ANDROID_API: "35"
@@ -122,13 +126,10 @@ jobs:
         with:
           tool: cargo-ndk
 
-      - name: Download Kotlin bindings
-        uses: actions/download-artifact@v4
-        with:
-          name: uniffi-kotlin
-          path: android/app/src/main/java
-
-      - name: Cross-compile Rust for Android and verify the .so files
+      # The Android job is self-sufficient: it cross-compiles the Rust libraries
+      # and generates the Kotlin bindings straight into the app source tree, so a
+      # failed artifact hand-off can never produce an APK without the core.
+      - name: Cross-compile Rust, generate bindings, verify both
         run: |
           chmod +x scripts/build-android-libs.sh
           ./scripts/build-android-libs.sh
@@ -136,6 +137,8 @@ jobs:
             test -f "android/app/src/main/jniLibs/$abi/libearix_ffi.so" || {
               echo "::error::missing libearix_ffi.so for $abi"; exit 1; }
           done
+          test -n "$(find android/app/src/main/java -name '*.kt' -print -quit)" || {
+            echo "::error::no generated Kotlin bindings in the app source tree"; exit 1; }
 
       - uses: gradle/actions/setup-gradle@v4
         with:
