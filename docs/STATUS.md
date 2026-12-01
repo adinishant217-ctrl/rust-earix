@@ -74,3 +74,37 @@ These are recorded so the next change does not re-discover them:
   the reference's tier 1. Tiers 2 and 3 are intact and ordered.
 - `LICENSE` (GPL-3.0 text) is still missing from the tree; `NOTICE` records that it
   must be added before any distribution.
+
+## Home screen and app opening (Liquid Glass redesign)
+
+Implemented in this milestone; build status comes from the next CI run.
+
+| Slice | Status |
+|---|---|
+| Supplied cosmic wallpaper as `res/drawable-nodpi/earix_home_background.jpg` | implemented (768x1376, cropped to fill, neutral scrim only) |
+| Reusable glass material (`GlassSurface`, `GlassCircleButton`) | implemented |
+| Wordmark + tagline header, notification-only glass button | implemented |
+| Greeting hero card with sound-wave badge and orbit decoration | implemented |
+| Seven greetings, rotated per Home visit and persisted | implemented, JVM-tested |
+| Your Playlists / Your Favorite Artists sections and add tiles | implemented (visual only; tiles open Library) |
+| One continuous floating dock, five destinations, sliding indicator | implemented, JVM-tested order |
+| Home as start destination; Search only from the dock; back returns Home | implemented |
+| Search screen split out of the old single screen | implemented, same extractor path |
+| Library / Listen Together / Settings destinations | placeholder empty states |
+| Brand intro player (`assets/earix_intro.mp4`) | implemented; **clip not supplied yet**, so the intro is skipped |
+
+### Intro asset
+
+The intro player is wired to `android/app/src/main/assets/earix_intro.mp4`.
+Drop the supplied MP4 there and it plays once per cold start, full screen,
+`RESIZE_MODE_FIT` (original aspect ratio, never cropped), original frame rate and
+its own audio, with audio focus. Until that file exists the app goes straight to
+Home; CI reports `assets/earix_intro.mp4 not supplied yet` and rejects a
+stub/empty file. The intro has **not** been verified with the real clip.
+
+### Not done in this milestone
+
+- No playlist, artist or notification feature was invented: the add tiles and the
+  notification button are wired to existing destinations or intentionally inert.
+- Library, Listen Together and Settings are visual placeholders only.
+- No device or emulator has rendered this UI, so none of it is device-verified.
