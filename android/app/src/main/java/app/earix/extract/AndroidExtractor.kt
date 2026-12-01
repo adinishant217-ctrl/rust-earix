@@ -94,11 +94,11 @@ class AndroidExtractor(
     private fun PipeStream.toExtracted(): ExtractedStream? {
         val itag = itagItem ?: return null
         return ExtractedStream(
-            itag = itag.id,
+            itag = itag.id.toLong(),
             url = content,
             mime = format?.mimeType ?: "",
             codecs = null,
-            bitrate = itag.bitrate,
+            bitrate = itag.bitrate.toLong(),
             sampleRate = null,
             contentLength = null,
             loudnessDb = null,
@@ -110,11 +110,11 @@ class AndroidExtractor(
     private fun BraveStream.toExtracted(): ExtractedStream? {
         val itag = itagItem ?: return null
         return ExtractedStream(
-            itag = itag.id,
+            itag = itag.id.toLong(),
             url = content,
             mime = format?.mimeType ?: "",
             codecs = null,
-            bitrate = itag.bitrate,
+            bitrate = itag.bitrate.toLong(),
             sampleRate = null,
             contentLength = null,
             loudnessDb = null,

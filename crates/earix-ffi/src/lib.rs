@@ -307,8 +307,11 @@ pub enum StreamFailure {
     TierExhausted { tiers: Vec<String> },
     #[error("playability rejected: {reason}")]
     Playability { reason: String },
-    #[error("network failure: {message}")]
-    Network { message: String },
+    // Named `detail`, not `message`: UniFFI's Kotlin generator emits a
+    // `val message` for such a field, which Kotlin rejects as hiding
+    // Throwable.message.
+    #[error("network failure: {detail}")]
+    Network { detail: String },
     #[error("no playable {kind} format in {count} candidates")]
     NoPlayableFormat { kind: String, count: i32 },
     #[error("stream URL expired; re-resolve")]
@@ -322,7 +325,7 @@ impl From<ExtractError> for StreamFailure {
                 Self::TierExhausted { tiers: tiers_tried }
             }
             ExtractError::Playability { reason } => Self::Playability { reason },
-            ExtractError::Network { message } => Self::Network { message },
+            ExtractError::Network { message } => Self::Network { detail: message },
         }
     }
 }
