@@ -4,7 +4,10 @@ Legend: **done** = implemented and covered by passing tests · **partial** = imp
 but incomplete for its slice · **planned** = not started · **blocked** = needs something
 from outside this branch.
 
-Last updated for the first GitHub Actions build.
+Last updated after the first fully green GitHub Actions run
+([46689724243](https://github.com/adinishant217-ctrl/rust-earix/actions/runs/46689724243),
+commit `0481f76`): Rust, UniFFI bindings and the Android APK all succeeded and the
+`app-debug-apk` artifact was produced.
 
 ## Rust (verified locally with `cargo test --workspace`)
 
@@ -25,12 +28,14 @@ Last updated for the first GitHub Actions build.
 
 Total at the time of writing: **72 Rust tests, 0 failures**, Clippy clean with `-D warnings`.
 
-## Android (build status comes from CI only)
+## Android
+
+Build status comes from CI only; nothing here has run on a device.
 
 | Slice | Status |
 |---|---|
-| Gradle project, Compose, Media3 deps | implemented, CI builds it |
-| Three-tier extractor host behind `HostExtractor` | implemented; tier 1 uses PipePipe's bundled decoder |
+| Gradle project, Compose, Media3 deps | **build-verified** (CI produces `app-debug.apk`) |
+| Three-tier extractor host behind `HostExtractor` | **build-verified**; tier 1 uses PipePipe's bundled decoder |
 | Faraday/QuickJS on-device cipher engine | **not ported** — next extraction milestone |
 | Search + results | implemented, unverified on device |
 | Stream resolution + range/nonce decoration | implemented (Rust side tested) |
@@ -41,11 +46,31 @@ Total at the time of writing: **72 Rust tests, 0 failures**, Clippy clean with `
 | Downloads, Listen Together, equalizer, crossfade UI | not implemented |
 | Library, playlists, home discovery, artist/album pages | not implemented |
 
+## Build facts that cost a cycle each
+
+These are recorded so the next change does not re-discover them:
+
+- PipePipe's fork keeps its **own** `dev.maxrave.pipepipe.extractor.*` types, so it
+  needs its own `Downloader` implementation (both `execute` and `executeAsync`);
+  BravePipe keeps `org.schabi.newpipe.extractor.*`. Their `Response` constructors
+  differ: PipePipe takes six arguments including the raw byte body, Brave five.
+- Both forks expose `StreamingService.getSearchExtractor(query)`, which avoids the
+  abstract `SearchExtractor` constructor and the query-handler factory.
+- Kotlin must be 2.2.x: a transitive dependency ships `kotlin-stdlib` 2.2.21, whose
+  metadata a 2.0 compiler cannot read.
+- `compileSdk = 36` is required by the resolved AndroidX artifacts.
+- An extractor fork pulls the full `protobuf-java`, which collides with Media3's
+  `protobuf-javalite`; the full runtime is excluded.
+- UniFFI 0.28 generates `val message` for a Rust error field named `message`, which
+  Kotlin 2.2 rejects. The FFI error field is therefore named `detail`.
+
 ## Honesty notes
 
 - No physical Android device or emulator has run this build. Nothing here is
-  device-verified.
+  device-verified, and playback is **not** proven by a successful compile.
 - YouTube extraction is not guaranteed; it depends on YouTube's player changes and
   on the extractor forks staying current. Tier failures are surfaced, not hidden.
 - The reference's Faraday cipher engine is not yet ported, so tier 1 is weaker than
   the reference's tier 1. Tiers 2 and 3 are intact and ordered.
+- `LICENSE` (GPL-3.0 text) is still missing from the tree; `NOTICE` records that it
+  must be added before any distribution.
