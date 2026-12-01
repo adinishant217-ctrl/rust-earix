@@ -160,16 +160,16 @@ jobs:
           set -o pipefail
           gradle :app:assembleDebug --no-daemon --stacktrace 2>&1 | tee /tmp/gradle-build.log
 
-      # Surfaces compiler errors as check annotations so a failing build is
-      # diagnosable without downloading the full log.
-      - name: Report compiler errors
+      # Surfaces the actionable part of a failed build as check annotations, so
+      # the failure is diagnosable without downloading a 100k-line log.
+      - name: Report build errors
         if: failure()
         run: |
           for f in /tmp/gradle-test.log /tmp/gradle-build.log; do
             [ -f "$f" ] || continue
             echo "== $f"
-            grep -E -A6 "^e: |error:|FAILURE:|What went wrong|> Task .* FAILED|AAR metadata" "$f" \
-              | head -60 \
+            grep -E -A8 "^e: |error:|FAILURE:|What went wrong|> Task .* FAILED|Duplicate class|files found with path|Caused by:|Could not find|Could not resolve|Program type already present|Execution failed for" "$f" \
+              | head -150 \
               | while IFS= read -r line; do echo "::error::$line"; done
           done
 
