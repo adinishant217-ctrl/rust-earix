@@ -8,3 +8,4 @@
 *.jks
 .kotlin/
 build/
+/android/app/src/main/res/drawable-nodpi/earix_home_background.webp

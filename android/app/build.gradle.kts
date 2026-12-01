@@ -74,6 +74,38 @@ android {
     }
 }
 
+// ---------------------------------------------------------------------------
+// Home wallpaper assembly
+// The supplied artwork is committed as base64 parts (artwork/earix_home_background
+// .webp.b64.001-004) because binary commits are not possible from the workspace
+// that produced it. This task rebuilds the drawable into the resource tree before
+// every build, so the APK always carries the real image.
+// ---------------------------------------------------------------------------
+val homeWallpaperPartsDir = rootProject.file("../artwork")
+val homeWallpaperDrawable = file("src/main/res/drawable-nodpi/earix_home_background.webp")
+
+tasks.register("assembleHomeWallpaper") {
+    description = "Rebuild earix_home_background.webp from its committed base64 parts."
+    val parts = (homeWallpaperPartsDir.listFiles { f ->
+        f.name.startsWith("earix_home_background.webp.b64.")
+    })?.sortedBy { it.name }.orEmpty()
+    inputs.files(parts)
+    outputs.file(homeWallpaperDrawable)
+    doLast {
+        require(parts.size == 4) { "expected 4 wallpaper parts in artwork/, found " + parts.size }
+        val encoded = parts.joinToString(separator = "") { it.readText().trim() }
+        val bytes = java.util.Base64.getDecoder().decode(encoded)
+        homeWallpaperDrawable.parentFile?.mkdirs()
+        homeWallpaperDrawable.writeBytes(bytes)
+        logger.lifecycle("assembleHomeWallpaper: wrote " + bytes.size + " bytes")
+    }
+}
+
+// not `tasks.named("preBuild")`: AGP creates that task after evaluation.
+tasks.matching {
+    it.name == "preBuild" || (it.name.startsWith("merge") && it.name.endsWith("Resources"))
+}.configureEach { dependsOn("assembleHomeWallpaper") }
+
 dependencies {
     val media3 = "1.5.0"
     val composeBom = platform("androidx.compose:compose-bom:2024.10.01")

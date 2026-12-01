@@ -81,7 +81,7 @@ Implemented in this milestone; build status comes from the next CI run.
 
 | Slice | Status |
 |---|---|
-| Supplied cosmic wallpaper as `res/drawable-nodpi/earix_home_background.jpg` | implemented (768x1376, cropped to fill, neutral scrim only) |
+| Supplied cosmic wallpaper as `res/drawable-nodpi/earix_home_background.webp` | implemented (768x1376 WebP, cropped to fill, neutral scrim only; assembled from `artwork/` parts at build time) |
 | Reusable glass material (`GlassSurface`, `GlassCircleButton`) | implemented |
 | Wordmark + tagline header, notification-only glass button | implemented |
 | Greeting hero card with sound-wave badge and orbit decoration | implemented |
@@ -95,12 +95,24 @@ Implemented in this milestone; build status comes from the next CI run.
 
 ### Intro asset
 
-The intro player is wired to `android/app/src/main/assets/earix_intro.mp4`.
+The intro VideoPlayer is wired to `android/app/src/main/assets/earix_intro.mp4`.
 Drop the supplied MP4 there and it plays once per cold start, full screen,
 `RESIZE_MODE_FIT` (original aspect ratio, never cropped), original frame rate and
 its own audio, with audio focus. Until that file exists the app goes straight to
 Home; CI reports `assets/earix_intro.mp4 not supplied yet` and rejects a
 stub/empty file. The intro has **not** been verified with the real clip.
+
+### Wallpaper asset
+
+The artwork is committed as four base64 parts in `artwork/`
+(`earix_home_background.webp.b64.001` - `.004`) because this workspace cannot push
+binary blobs. The Gradle task `assembleHomeWallpaper` runs before `preBuild`,
+concatenates the parts, base64-decodes them and writes
+`android/app/src/main/res/drawable-nodpi/earix_home_background.webp`
+(768x1376 WebP, 20,098 bytes). That generated file is git-ignored and rebuilt on
+every build. To assemble it by hand:
+`cat artwork/earix_home_background.webp.b64.* | base64 -d > android/app/src/main/res/drawable-nodpi/earix_home_background.webp`;
+`artwork/README.md` describes replacing it with a new image later.
 
 ### Not done in this milestone
 
