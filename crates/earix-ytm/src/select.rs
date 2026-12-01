@@ -132,7 +132,11 @@ mod tests {
 
     #[test]
     fn prefers_configured_itag() {
-        let formats = vec![fmt(139, true, 48_000), fmt(140, true, 128_000), fmt(251, true, 160_000)];
+        let formats = vec![
+            fmt(139, true, 48_000),
+            fmt(140, true, 128_000),
+            fmt(251, true, 160_000),
+        ];
         let picked = select_audio(&formats, AudioQuality::Normal).unwrap();
         assert_eq!(picked.itag, 140);
         let picked = select_audio(&formats, AudioQuality::Highest).unwrap();
@@ -142,7 +146,10 @@ mod tests {
     #[test]
     fn falls_back_to_highest_bitrate_audio() {
         let formats = vec![fmt(999, true, 64_000), fmt(998, true, 256_000)];
-        assert_eq!(select_audio(&formats, AudioQuality::High).unwrap().itag, 998);
+        assert_eq!(
+            select_audio(&formats, AudioQuality::High).unwrap().itag,
+            998
+        );
     }
 
     #[test]
@@ -150,7 +157,10 @@ mod tests {
         let mut silent = fmt(140, true, 999_999);
         silent.url = String::new();
         let formats = vec![fmt(137, false, 5_000_000), silent, fmt(251, true, 160_000)];
-        assert_eq!(select_audio(&formats, AudioQuality::Normal).unwrap().itag, 251);
+        assert_eq!(
+            select_audio(&formats, AudioQuality::Normal).unwrap().itag,
+            251
+        );
     }
 
     #[test]
@@ -158,7 +168,10 @@ mod tests {
         let formats = vec![fmt(137, false, 5_000_000)];
         assert_eq!(
             select_audio(&formats, AudioQuality::Normal),
-            Err(SelectError::NoPlayableFormat { kind: "audio", count: 1 })
+            Err(SelectError::NoPlayableFormat {
+                kind: "audio",
+                count: 1
+            })
         );
     }
 
@@ -169,10 +182,15 @@ mod tests {
         hls.url = "https://cdn.invalid/manifest.m3u8".into();
         let formats = vec![fmt(18, false, 500_000), fmt(136, false, 2_000_000), hls];
         assert_eq!(
-            select_video(&formats, VideoQuality::P720, false).unwrap().itag,
+            select_video(&formats, VideoQuality::P720, false)
+                .unwrap()
+                .itag,
             136
         );
-        assert_eq!(select_video(&formats, VideoQuality::P720, true).unwrap().itag, 96);
+        assert_eq!(
+            select_video(&formats, VideoQuality::P720, true).unwrap().itag,
+            96
+        );
     }
 
     #[test]

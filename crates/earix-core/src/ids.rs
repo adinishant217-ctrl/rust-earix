@@ -58,7 +58,13 @@ mod tests {
 
     #[test]
     fn rejects_empty_short_and_illegal() {
-        for id in ["", "abc", "has space", "semi;colon", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"] {
+        for id in [
+            "",
+            "abc",
+            "has space",
+            "semi;colon",
+            "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        ] {
             assert_eq!(
                 VideoId::parse(id),
                 Err(CoreError::InvalidVideoId(id.to_owned())),

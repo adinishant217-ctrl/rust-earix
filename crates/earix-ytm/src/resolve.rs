@@ -83,7 +83,10 @@ mod tests {
     fn status_classification_distinguishes_refresh_from_permanent() {
         assert_eq!(classify_status(403), Some(StreamError::Forbidden403));
         assert_eq!(classify_status(410), Some(StreamError::Gone));
-        assert!(matches!(classify_status(503), Some(StreamError::Network { .. })));
+        assert!(matches!(
+            classify_status(503),
+            Some(StreamError::Network { .. })
+        ));
         assert_eq!(classify_status(206), None);
         assert_eq!(classify_status(200), None);
     }
@@ -97,10 +100,15 @@ mod tests {
     impl StreamResolver for Fixed {
         fn resolve(&self, r: &StreamRequest) -> Result<StreamUrl, StreamError> {
             if r.length > CHUNK_BYTES {
-                return Err(StreamError::Network { message: "range too large".into() });
+                return Err(StreamError::Network {
+                    message: "range too large".into(),
+                });
             }
             Ok(StreamUrl {
-                url: format!("https://cdn.invalid/{}?range={}+{}", r.video_id, r.offset, r.length),
+                url: format!(
+                    "https://cdn.invalid/{}?range={}+{}",
+                    r.video_id, r.offset, r.length
+                ),
                 itag: 140,
                 expires_at: Some(1_700_000_000),
             })
