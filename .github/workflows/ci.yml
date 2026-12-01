@@ -149,11 +149,28 @@ jobs:
 
       - name: Kotlin unit tests
         working-directory: android
-        run: gradle :app:testDebugUnitTest --no-daemon --stacktrace
+        run: |
+          set -o pipefail
+          gradle :app:testDebugUnitTest --no-daemon --stacktrace 2>&1 | tee /tmp/gradle-test.log
 
       - name: Build debug APK
         working-directory: android
-        run: gradle :app:assembleDebug --no-daemon --stacktrace
+        run: |
+          set -o pipefail
+          gradle :app:assembleDebug --no-daemon --stacktrace 2>&1 | tee /tmp/gradle-build.log
+
+      # Surfaces compiler errors as check annotations so a failing build is
+      # diagnosable without downloading the full log.
+      - name: Report compiler errors
+        if: failure()
+        run: |
+          for f in /tmp/gradle-test.log /tmp/gradle-build.log; do
+            [ -f "$f" ] || continue
+            echo "== $f"
+            grep -E "^e: |error:|FAILURE:|Caused by:|What went wrong|> Task .* FAILED" "$f" \
+              | head -40 \
+              | while IFS= read -r line; do echo "::error::$line"; done
+          done
 
       - name: Verify the APK is a real, non-empty application
         run: |
