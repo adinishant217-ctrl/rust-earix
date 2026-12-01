@@ -5,6 +5,7 @@ import app.earix.data.LyricsRepository
 import app.earix.data.YtMusicRepository
 import app.earix.extract.AndroidExtractor
 import app.earix.extract.EarixDownloader
+import app.earix.extract.PipePipeDownloader
 
 /**
  * Process-wide singletons. Deliberately small: the queue lives in Rust, so there
@@ -20,7 +21,7 @@ class EarixApp : Application() {
 
     override fun onCreate() {
         super.onCreate()
-        extractor = AndroidExtractor(EarixDownloader(), EarixDownloader())
+        extractor = AndroidExtractor(PipePipeDownloader(), EarixDownloader())
         extractor.init()
         music = YtMusicRepository()
         lyrics = LyricsRepository()

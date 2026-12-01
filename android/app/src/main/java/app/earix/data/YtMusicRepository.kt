@@ -3,7 +3,6 @@ package app.earix.data
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.schabi.newpipe.extractor.ServiceList
-import org.schabi.newpipe.extractor.search.SearchExtractor
 import org.schabi.newpipe.extractor.stream.StreamInfoItem
 
 data class SearchResult(
@@ -24,9 +23,7 @@ class YtMusicRepository {
     suspend fun search(query: String): List<SearchResult> =
         withContext(Dispatchers.IO) {
             if (query.isBlank()) return@withContext emptyList()
-            val handler =
-                ServiceList.YouTube.searchQHFactory.fromQuery(query.trim(), emptyList(), "")
-            val extractor = SearchExtractor(ServiceList.YouTube, handler)
+            val extractor = ServiceList.YouTube.getSearchExtractor(query.trim())
             extractor.fetchPage()
             extractor.initialPage.items
                 .filterIsInstance<StreamInfoItem>()
@@ -47,8 +44,6 @@ class YtMusicRepository {
             url.substringAfter("v=", "").substringBefore('&').takeIf { it.length == 11 }
         if (fromQuery != null) return fromQuery
         val last = url.trimEnd('/').substringAfterLast('/')
-        return last.takeIf { candidate ->
-            candidate.length == 11 && candidate.all { c -> c.isLetterOrDigit() || c == '-' || c == '_' }
-        }
+        return last.takeIf { it.length == 11 && it.all { c -> c.isLetterOrDigit() || c == '-' || c == '_' } }
     }
 }
