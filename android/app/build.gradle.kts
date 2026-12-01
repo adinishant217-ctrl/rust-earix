@@ -42,7 +42,7 @@ android {
 
     packaging {
         resources {
-            // Two extractor forks ship overlapping licence and metadata files;
+            // Extractor forks ship overlapping licence and metadata files;
             // none of them are needed at runtime.
             excludes += setOf(
                 "/META-INF/{AL2.0,LGPL2.1}",
@@ -102,10 +102,7 @@ dependencies {
     implementation("net.java.dev.jna:jna:5.14.0@aar")
 
     // YouTube Music catalogue + the three extraction tiers.
-    implementation("com.github.maxrave-dev:PipePipeExtractor:f8982ca9e7") {
-        // Both extractor forks bundle their own copy of the JSON parser.
-        exclude(group = "com.github.TeamNewPipe", module = "nanojson")
-    }
+    implementation("com.github.maxrave-dev:PipePipeExtractor:f8982ca9e7")
     implementation("com.github.maxrave-dev:BravePipeExtractor:0fcaf19ecc")
 
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.2")
