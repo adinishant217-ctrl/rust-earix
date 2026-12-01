@@ -120,7 +120,8 @@ jobs:
           echo "sdk.dir=$SDK" > android/local.properties
           SDKMANAGER="$(command -v sdkmanager || echo "$SDK/cmdline-tools/latest/bin/sdkmanager")"
           yes | "$SDKMANAGER" --licenses >/dev/null || true
-          "$SDKMANAGER" "platforms;android-${ANDROID_API}" "build-tools;${ANDROID_BUILD_TOOLS}" "ndk;27.2.12479018"
+          "$SDKMANAGER" "platforms;android-${ANDROID_API}" "platforms;android-36" \
+            "build-tools;${ANDROID_BUILD_TOOLS}" "build-tools;36.0.0" "ndk;27.2.12479018"
           echo "ANDROID_NDK_HOME=$SDK/ndk/27.2.12479018" >> "$GITHUB_ENV"
 
       - name: Install cargo-ndk
@@ -167,8 +168,8 @@ jobs:
           for f in /tmp/gradle-test.log /tmp/gradle-build.log; do
             [ -f "$f" ] || continue
             echo "== $f"
-            grep -E "^e: |error:|FAILURE:|Caused by:|What went wrong|> Task .* FAILED" "$f" \
-              | head -40 \
+            grep -E -A6 "^e: |error:|FAILURE:|What went wrong|> Task .* FAILED|AAR metadata" "$f" \
+              | head -60 \
               | while IFS= read -r line; do echo "::error::$line"; done
           done
 
