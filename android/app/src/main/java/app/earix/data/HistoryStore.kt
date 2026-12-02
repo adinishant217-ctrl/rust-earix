@@ -1,0 +1,75 @@
+package app.earix.data
+
+import app.earix.settings.PreferenceStore
+
+/** One played track. History is device-local listening state, nothing else. */
+data class HistoryEntry(
+    val videoId: String,
+    val title: String,
+    val artist: String,
+    val playedAtMs: Long,
+)
+
+/**
+ * Listening history, in its own preference file.
+ *
+ * "Clear listening history" therefore cannot touch settings, playlists or likes:
+ * it removes one key in one file, and nothing else reads that file.
+ */
+class HistoryStore(
+    private val store: PreferenceStore,
+    private val clock: () -> Long = { System.currentTimeMillis() },
+    private val limit: Int = 200,
+) {
+    fun entries(): List<HistoryEntry> = decode(store.string(KEY_HISTORY))
+
+    fun size(): Int = entries().size
+
+    /**
+     * Records a play. A repeat of the same video moves it to the top instead of
+     * adding a duplicate row; the list is capped so storage stays bounded.
+     */
+    fun record(
+        videoId: String,
+        title: String,
+        artist: String,
+    ) {
+        if (videoId.isBlank()) return
+        val entry = HistoryEntry(videoId, title, artist, clock())
+        val next = (listOf(entry) + entries().filterNot { it.videoId == videoId }).take(limit)
+        store.putString(KEY_HISTORY, encode(next))
+    }
+
+    /** Deletes the listening history only. */
+    fun clear() {
+        store.putString(KEY_HISTORY, "")
+    }
+
+    companion object {
+        const val PREFS: String = "earix.history"
+        const val KEY_HISTORY: String = "listening_history"
+
+        internal fun encode(entries: List<HistoryEntry>): String =
+            entries.joinToString("\n") { entry ->
+                listOf(
+                    entry.playedAtMs.toString(),
+                    PrefsCodec.escape(entry.videoId),
+                    PrefsCodec.escape(entry.title),
+                    PrefsCodec.escape(entry.artist),
+                ).joinToString("|")
+            }
+
+        internal fun decode(raw: String?): List<HistoryEntry> {
+            if (raw.isNullOrBlank()) return emptyList()
+            return raw
+                .lineSequence()
+                .mapNotNull { line ->
+                    val fields = PrefsCodec.splitFields(line)
+                    if (fields.size < 4) return@mapNotNull null
+                    val playedAt = fields[0].toLongOrNull() ?: return@mapNotNull null
+                    val videoId = fields[1].takeIf { it.isNotBlank() } ?: return@mapNotNull null
+                    HistoryEntry(videoId, fields[2], fields[3], playedAt)
+                }.toList()
+        }
+    }
+}

@@ -46,7 +46,8 @@ Build status comes from CI only; nothing here has run on a device.
 | Queue wiring through Rust snapshots | implemented |
 | Now Playing + synced lyrics UI | implemented, unverified on device |
 | 403 refresh path | implemented (error-code trigger), unverified |
-| Downloads, Listen Together, equalizer, crossfade UI | not implemented |
+| Downloads, Listen Together | not implemented |
+| Settings (see below) | implemented; JVM unit-tested, not device-verified |
 | Library, playlists, home discovery, artist/album pages | not implemented |
 
 ## Build facts that cost a cycle each
@@ -103,16 +104,20 @@ packaged the wallpaper into the APK.
 | Home as start destination; Search only from the dock; back returns Home | implemented |
 | Search screen split out of the old single screen | implemented, same extractor path |
 | Library / Listen Together / Settings destinations | placeholder empty states |
-| Brand intro player (`assets/earix_intro.mp4`) | implemented; **clip not supplied yet**, so the intro is skipped |
+| Brand intro player (`assets/earix_intro.mp4`) | implemented; original clip supplied (2,940,117 bytes, no audio track); unverified on device |
 
 ### Intro asset
 
 The intro VideoPlayer is wired to `android/app/src/main/assets/earix_intro.mp4`.
-Drop the supplied MP4 there and it plays once per cold start, full screen,
-`RESIZE_MODE_FIT` (original aspect ratio, never cropped), original frame rate and
-its own audio, with audio focus. Until that file exists the app goes straight to
-Home; CI reports `assets/earix_intro.mp4 not supplied yet` and rejects a
-stub/empty file. The intro has **not** been verified with the real clip.
+It plays once per cold start, full screen, `RESIZE_MODE_FIT` (original aspect
+ratio, never cropped), original frame rate, with audio focus.
+
+The supplied clip is committed there unchanged: 2,940,117 bytes, H.264
+1080x1920, 60 fps, 3.98 s, SHA-256
+`51bff0dd8368deaec781b6b467241b237a084b1a047ed5df5d770ddf5d494793`. The source
+has **no audio track** (one `trak`, handler `vide`), which is expected and is why
+no soundtrack is heard. The MP4 structure was verified with a box parser; the clip
+has **not** been played on a device.
 
 ### Wallpaper asset
 
@@ -127,9 +132,45 @@ and run 46738247550 passed that check. To assemble it by hand:
 `cat artwork/earix_home_background.webp.b64.* | base64 -d > android/app/src/main/res/drawable-nodpi/earix_home_background.webp`;
 `artwork/README.md` describes replacing it with a new image later.
 
+### Settings
+
+One model, one store: `SettingsRepository` over `SharedPreferences` (file
+`earix.settings`), read by the screen and applied live by the playback service.
+
+Genuinely wired in this build:
+
+- **Audio quality** — the selected id is passed to `resolveAudio`, so it drives
+the Rust quality ladder (`low`/`normal`/`high`/`highest`, default highest).
+- **Equalizer** — ten peaking biquads inserted into the ExoPlayer audio sink,
+22 presets, preamp, reset. Applied without rebuilding the player.
+- **Normalize volume** — block-RMS leveler in the same audio sink.
+- **Skip silence** — `ExoPlayer.setSkipSilenceEnabled`, live.
+- **Crossfade** (default off, 2-12 s) — fade-out/advance/fade-in driven by the
+same timing policy as `earix-core/timing.rs`.
+- **Save playback state** (default off) — queue, cursor and position persisted and
+restored through `PlayerEngine.setQueue`, never by replacing the Rust queue.
+- **Kill service on exit** (default on) / **Keep service alive** (default off) —
+mutually exclusive in the repository, decided by `ServiceLifecycle`.
+- **Clear listening history** — history is now recorded on successful playback, in
+its own preference file, with a confirmation dialog; it deletes only that key.
+- **Main lyrics provider** — LRCLIB (default), local `.lrc` files in
+`files/lyrics/<videoId>.lrc`, or off. LRC parsing and sync stay in Rust.
+- **App language** — English (default), Hindi, Spanish; per-app locale on
+Android 13+, configuration override below it. Only the Settings screen's own
+strings are translated so far.
+
+Present but honestly unavailable (labelled `Not in this build`, not toggleable):
+YouTube sign-in, automatic download of liked songs, explicit-content filtering
+(the extractor exposes no explicit flag), automatic backup and playlist import
+(no library/playlist database exists), and update checks (no update system).
+Listen Together settings are deliberately absent until the feature exists.
+The About Us body is blank pending copy.
+
 ### Not done in this milestone
 
 - No playlist, artist or notification feature was invented: the add tiles and the
   notification button are wired to existing destinations or intentionally inert.
-- Library, Listen Together and Settings are visual placeholders only.
+- Library and Listen Together are visual placeholders only.
+- Settings is implemented, but the YouTube account, likes/downloads, explicit
+  filtering, backup and update rows are honest "not in this build" rows.
 - No device or emulator has rendered this UI, so none of it is device-verified.

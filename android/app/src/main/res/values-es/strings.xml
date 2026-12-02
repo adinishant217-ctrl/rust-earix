@@ -1,0 +1,91 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_title">Ajustes</string>
+    <string name="settings_tagline">Bienvenido a tu frecuencia.</string>
+
+    <string name="settings_section_account">Cuenta de YouTube</string>
+    <string name="settings_section_content">Contenido</string>
+    <string name="settings_section_audio">Audio</string>
+    <string name="settings_section_playback">Reproducción</string>
+    <string name="settings_section_history">Historial de escucha</string>
+    <string name="settings_section_lyrics">Letras</string>
+    <string name="settings_section_backup">Copia de seguridad</string>
+    <string name="settings_section_about">Acerca de</string>
+
+    <string name="settings_signed_out">Sin iniciar sesión</string>
+    <string name="settings_signed_out_desc">Nunca hace falta una cuenta para explorar y reproducir canciones. El inicio de sesión no está disponible en esta versión.</string>
+
+    <string name="settings_language">Idioma de la app</string>
+    <string name="settings_language_desc">Se usa en la interfaz de la app.</string>
+    <string name="settings_quality">Calidad de audio</string>
+    <string name="settings_quality_desc">Solo se usan las calidades que la fuente ofrece de verdad.</string>
+    <string name="settings_auto_download">Descargar automáticamente las canciones que te gustan</string>
+    <string name="settings_auto_download_desc">Desactivado por defecto. Los «me gusta» y las descargas no están implementados en esta versión.</string>
+    <string name="settings_explicit">Reproducir contenido explícito</string>
+    <string name="settings_explicit_desc">El filtrado necesita metadatos de contenido explícito que el extractor actual no ofrece.</string>
+
+    <string name="settings_normalize">Normalizar el volumen</string>
+    <string name="settings_normalize_desc">Iguala el nivel de las pistas suaves y fuertes durante la reproducción.</string>
+    <string name="settings_skip_silence">Saltar silencios</string>
+    <string name="settings_skip_silence_desc">Salta los pasajes silenciosos sin cambiar la cola.</string>
+
+    <string name="settings_equalizer">Ecualizador</string>
+    <string name="settings_equalizer_desc">Diez bandas, aplicadas a la sesión de audio.</string>
+    <string name="settings_eq_preset">Preajuste</string>
+    <string name="settings_eq_custom">Personalizado</string>
+    <string name="settings_eq_preamp">Preamplificador</string>
+    <string name="settings_eq_reset">Restablecer curva</string>
+
+    <string name="settings_save_state">Guardar el estado de reproducción</string>
+    <string name="settings_save_state_desc">Restaura la cola y la posición tras reiniciar.</string>
+    <string name="settings_kill_service">Detener el servicio al salir</string>
+    <string name="settings_kill_service_desc">La reproducción se detiene al cerrar la app.</string>
+    <string name="settings_keep_alive">Mantener el servicio activo</string>
+    <string name="settings_keep_alive_desc">Mantiene la reproducción tras cerrar la app. Desactiva «detener al salir».</string>
+    <string name="settings_crossfade">Fundido cruzado</string>
+    <string name="settings_crossfade_desc">Hace fundidos entre pistas en lugar de cortes.</string>
+    <string name="settings_crossfade_duration">Duración del fundido</string>
+    <string name="settings_crossfade_duration_desc">Longitud del fundido al final de una pista.</string>
+
+    <string name="settings_clear_history">Borrar el historial de escucha</string>
+    <string name="settings_clear_history_desc">Solo elimina las pistas reproducidas. Las listas, los «me gusta» y los ajustes no se tocan.</string>
+    <string name="settings_history_count">%1$d pistas registradas</string>
+    <string name="settings_history_empty">Aún no hay nada registrado</string>
+    <string name="settings_history_cleared">Historial de escucha borrado</string>
+    <string name="settings_dialog_clear_title">¿Borrar el historial de escucha?</string>
+    <string name="settings_dialog_clear_body">Esto elimina la lista de pistas que has reproducido. No se puede deshacer.</string>
+
+    <string name="settings_lyrics_provider">Proveedor principal de letras</string>
+    <string name="settings_lyrics_provider_desc">Dónde se buscan las letras sincronizadas.</string>
+    <string name="settings_provider_lrclib">LRCLIB</string>
+    <string name="settings_provider_local">Archivos .lrc locales</string>
+    <string name="settings_provider_off">Desactivado</string>
+
+    <string name="settings_auto_backup">Copia de seguridad automática</string>
+    <string name="settings_auto_backup_desc">Desactivada por defecto. En esta versión no hay base de datos de biblioteca que copiar.</string>
+    <string name="settings_import_playlist">Importar lista de reproducción</string>
+    <string name="settings_import_playlist_desc">Requiere la biblioteca de listas, que aún no está implementada.</string>
+
+    <string name="settings_version">Versión</string>
+    <string name="settings_version_desc">Rust Earix %1$s</string>
+    <string name="settings_about_us">Acerca de</string>
+    <string name="settings_about_us_blank">Contenido pendiente.</string>
+    <string name="settings_updates">Buscar actualizaciones</string>
+    <string name="settings_updates_desc">Aún no hay un sistema de actualizaciones conectado, así que esta comprobación no está disponible.</string>
+
+    <string name="settings_unavailable">No disponible en esta versión</string>
+    <string name="settings_cancel">Cancelar</string>
+    <string name="settings_clear">Borrar</string>
+    <string name="settings_seconds">%1$d s</string>
+
+    <string name="settings_quality_low">Baja</string>
+    <string name="settings_quality_normal">Normal</string>
+    <string name="settings_quality_high">Alta</string>
+    <string name="settings_quality_highest">La más alta</string>
+    <string name="settings_quality_highest_note">Usa lo que la fuente pueda entregar de verdad.</string>
+
+    <string name="settings_dialog_language">Idioma de la app</string>
+    <string name="settings_dialog_quality">Calidad de audio</string>
+    <string name="settings_dialog_provider">Proveedor de letras</string>
+    <string name="settings_dialog_crossfade">Duración del fundido</string>
+</resources>

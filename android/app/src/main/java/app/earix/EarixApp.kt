@@ -1,11 +1,17 @@
 package app.earix
 
 import android.app.Application
+import app.earix.data.HistoryStore
 import app.earix.data.LyricsRepository
+import app.earix.data.PlaybackStateStore
 import app.earix.data.YtMusicRepository
 import app.earix.extract.AndroidExtractor
 import app.earix.extract.EarixDownloader
 import app.earix.extract.PipePipeDownloader
+import app.earix.playback.AudioRuntime
+import app.earix.settings.SettingsKeys
+import app.earix.settings.SettingsRepository
+import app.earix.settings.SharedPreferenceStore
 
 /**
  * Process-wide singletons. Deliberately small: the queue lives in Rust, so there
@@ -19,6 +25,21 @@ class EarixApp : Application() {
     lateinit var lyrics: LyricsRepository
         private set
 
+    /** The one settings model, read by the UI and applied live by the service. */
+    lateinit var settings: SettingsRepository
+        private set
+
+    /** Listening history, in its own preference file so it can be cleared alone. */
+    lateinit var history: HistoryStore
+        private set
+
+    /** Saved queue and position for the optional playback-state restore. */
+    lateinit var playbackState: PlaybackStateStore
+        private set
+
+    /** Live DSP state read by the audio processors on the audio thread. */
+    val audioRuntime: AudioRuntime = AudioRuntime()
+
     /**
      * Process-scoped intro flag: the brand clip plays on a cold start only, so
      * activity recreation and ordinary navigation can never replay it.
@@ -27,10 +48,14 @@ class EarixApp : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        val settingsStore = SharedPreferenceStore(this, SettingsKeys.PREFS)
+        settings = SettingsRepository(settingsStore)
+        playbackState = PlaybackStateStore(settingsStore)
+        history = HistoryStore(SharedPreferenceStore(this, HistoryStore.PREFS))
         extractor = AndroidExtractor(PipePipeDownloader(), EarixDownloader())
         extractor.init()
         music = YtMusicRepository()
-        lyrics = LyricsRepository()
+        lyrics = LyricsRepository(this)
     }
 
     companion object {

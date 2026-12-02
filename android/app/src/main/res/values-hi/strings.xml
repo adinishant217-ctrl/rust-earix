@@ -1,0 +1,91 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_title">सेटिंग्स</string>
+    <string name="settings_tagline">अपनी आवृत्ति में आपका स्वागत है।</string>
+
+    <string name="settings_section_account">YouTube खाता</string>
+    <string name="settings_section_content">सामग्री</string>
+    <string name="settings_section_audio">ऑडियो</string>
+    <string name="settings_section_playback">प्लेबैक</string>
+    <string name="settings_section_history">सुनने का इतिहास</string>
+    <string name="settings_section_lyrics">बोल</string>
+    <string name="settings_section_backup">बैकअप</string>
+    <string name="settings_section_about">हमारे बारे में</string>
+
+    <string name="settings_signed_out">साइन इन नहीं हैं</string>
+    <string name="settings_signed_out_desc">गाने ब्राउज़ करने और चलाने के लिए खाता कभी ज़रूरी नहीं है। इस बिल्ड में साइन-इन उपलब्ध नहीं है।</string>
+
+    <string name="settings_language">ऐप की भाषा</string>
+    <string name="settings_language_desc">ऐप इंटरफ़ेस के लिए उपयोग होती है।</string>
+    <string name="settings_quality">ऑडियो गुणवत्ता</string>
+    <string name="settings_quality_desc">केवल वे गुणवत्ताएँ उपयोग होती हैं जो स्रोत वास्तव में देता है।</string>
+    <string name="settings_auto_download">पसंद किए गाने अपने आप डाउनलोड करें</string>
+    <string name="settings_auto_download_desc">डिफ़ॉल्ट रूप से बंद। इस बिल्ड में पसंद और डाउनलोड लागू नहीं हैं।</string>
+    <string name="settings_explicit">स्पष्ट सामग्री चलाएँ</string>
+    <string name="settings_explicit_desc">फ़िल्टरिंग के लिए स्पष्ट-सामग्री मेटाडेटा चाहिए जो मौजूदा एक्सट्रैक्टर नहीं देता।</string>
+
+    <string name="settings_normalize">वॉल्यूम सामान्य करें</string>
+    <string name="settings_normalize_desc">प्लेबैक के दौरान धीमे और तेज़ ट्रैक का स्तर बराबर करता है।</string>
+    <string name="settings_skip_silence">मौन छोड़ें</string>
+    <string name="settings_skip_silence_desc">क्यू बदले बिना मौन हिस्सों को छोड़ता है।</string>
+
+    <string name="settings_equalizer">इक्वलाइज़र</string>
+    <string name="settings_equalizer_desc">दस बैंड, ऑडियो सत्र पर लागू।</string>
+    <string name="settings_eq_preset">प्रीसेट</string>
+    <string name="settings_eq_custom">कस्टम</string>
+    <string name="settings_eq_preamp">प्रीएम्प</string>
+    <string name="settings_eq_reset">कर्व रीसेट करें</string>
+
+    <string name="settings_save_state">प्लेबैक स्थिति सहेजें</string>
+    <string name="settings_save_state_desc">पुनः आरंभ के बाद क्यू और स्थिति बहाल करता है।</string>
+    <string name="settings_kill_service">बाहर निकलने पर सेवा बंद करें</string>
+    <string name="settings_kill_service_desc">ऐप बंद करने पर प्लेबैक रुक जाता है।</string>
+    <string name="settings_keep_alive">सेवा चालू रखें</string>
+    <string name="settings_keep_alive_desc">ऐप बंद होने के बाद भी प्लेबैक चलता रहता है। बाहर निकलने पर बंद करना बंद हो जाता है।</string>
+    <string name="settings_crossfade">क्रॉसफ़ेड</string>
+    <string name="settings_crossfade_desc">कट के बजाय ट्रैक के बीच फ़ेड करता है।</string>
+    <string name="settings_crossfade_duration">क्रॉसफ़ेड अवधि</string>
+    <string name="settings_crossfade_duration_desc">ट्रैक के अंत में फ़ेड की लंबाई।</string>
+
+    <string name="settings_clear_history">सुनने का इतिहास साफ़ करें</string>
+    <string name="settings_clear_history_desc">केवल चलाए गए ट्रैक हटाता है। प्लेलिस्ट, पसंद और सेटिंग्स अछूते रहते हैं।</string>
+    <string name="settings_history_count">%1$d ट्रैक दर्ज</string>
+    <string name="settings_history_empty">अभी कुछ दर्ज नहीं</string>
+    <string name="settings_history_cleared">सुनने का इतिहास साफ़ हो गया</string>
+    <string name="settings_dialog_clear_title">सुनने का इतिहास साफ़ करें?</string>
+    <string name="settings_dialog_clear_body">यह आपके चलाए गए ट्रैक की सूची हटा देता है। इसे पूर्ववत नहीं किया जा सकता।</string>
+
+    <string name="settings_lyrics_provider">मुख्य बोल प्रदाता</string>
+    <string name="settings_lyrics_provider_desc">सिंक किए बोल कहाँ खोजे जाते हैं।</string>
+    <string name="settings_provider_lrclib">LRCLIB</string>
+    <string name="settings_provider_local">स्थानीय .lrc फ़ाइलें</string>
+    <string name="settings_provider_off">बंद</string>
+
+    <string name="settings_auto_backup">स्वचालित बैकअप</string>
+    <string name="settings_auto_backup_desc">डिफ़ॉल्ट रूप से बंद। इस बिल्ड में बैकअप के लिए कोई लाइब्रेरी डेटाबेस नहीं है।</string>
+    <string name="settings_import_playlist">प्लेलिस्ट आयात करें</string>
+    <string name="settings_import_playlist_desc">प्लेलिस्ट लाइब्रेरी चाहिए, जो अभी लागू नहीं है।</string>
+
+    <string name="settings_version">संस्करण</string>
+    <string name="settings_version_desc">Rust Earix %1$s</string>
+    <string name="settings_about_us">हमारे बारे में</string>
+    <string name="settings_about_us_blank">सामग्री बाद में दी जाएगी।</string>
+    <string name="settings_updates">अपडेट जाँचें</string>
+    <string name="settings_updates_desc">अभी कोई अपडेट सिस्टम जुड़ा नहीं है, इसलिए यह जाँच उपलब्ध नहीं है।</string>
+
+    <string name="settings_unavailable">इस बिल्ड में नहीं</string>
+    <string name="settings_cancel">रद्द करें</string>
+    <string name="settings_clear">साफ़ करें</string>
+    <string name="settings_seconds">%1$d से</string>
+
+    <string name="settings_quality_low">निम्न</string>
+    <string name="settings_quality_normal">सामान्य</string>
+    <string name="settings_quality_high">उच्च</string>
+    <string name="settings_quality_highest">उच्चतम</string>
+    <string name="settings_quality_highest_note">स्रोत जो वास्तव में दे सकता है वही उपयोग होता है।</string>
+
+    <string name="settings_dialog_language">ऐप की भाषा</string>
+    <string name="settings_dialog_quality">ऑडियो गुणवत्ता</string>
+    <string name="settings_dialog_provider">बोल प्रदाता</string>
+    <string name="settings_dialog_crossfade">क्रॉसफ़ेड अवधि</string>
+</resources>

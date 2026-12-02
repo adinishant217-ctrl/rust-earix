@@ -13,12 +13,15 @@ import androidx.media3.common.Player
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
 import app.earix.EarixApp
+import app.earix.data.SavedTrack
 import app.earix.data.SearchResult
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import uniffi.earix_ffi.LyricsTimeline
@@ -50,8 +53,20 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
     private var controller: MediaController? = null
     private val resolving = AtomicBoolean(false)
 
+    /** Guards a single in-flight fade so two tickers cannot both fade the track. */
+    private val crossfading = AtomicBoolean(false)
+
+    /** Position/auto-play for the next resolved item, used only by a restore. */
+    private var startPositionMs = 0L
+    private var startPlaying = true
+
+    private var restored = false
+    private var lastSavedAtMs = 0L
+
     init {
         connect()
+        observeSettings()
+        watchPlayback()
     }
 
     private fun connect() {
@@ -66,6 +81,10 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
                     object : Player.Listener {
                         override fun onIsPlayingChanged(isPlaying: Boolean) {
                             _state.update { it.copy(isPlaying = isPlaying) }
+                            savePlaybackState(force = true)
+                            if (!isPlaying && !crossfading.get()) {
+                                runCatching { c.volume = 1f }
+                            }
                         }
 
                         override fun onPlayerError(error: PlaybackException) {
@@ -73,9 +92,38 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
                         }
                     },
                 )
+                restorePlayback()
             },
             ContextCompat.getMainExecutor(context),
         )
+    }
+
+    /**
+     * One collector keeps everything that depends on a setting honest: turning
+     * playback-state saving off discards the saved snapshot, and switching
+     * crossfade off restores full volume immediately instead of leaving the
+     * player mid-fade.
+     */
+    private fun observeSettings() {
+        viewModelScope.launch {
+            earix.settings.state.collect { settings ->
+                if (!settings.savePlaybackState) earix.playbackState.clear()
+                if (!settings.crossfadeEnabled && !crossfading.get()) {
+                    controller?.let { if (it.volume != 1f) runCatching { it.volume = 1f } }
+                }
+            }
+        }
+    }
+
+    /** Position ticker: drives crossfade and the throttled playback-state save. */
+    private fun watchPlayback() {
+        viewModelScope.launch {
+            while (isActive) {
+                delay(100)
+                tickCrossfade()
+                savePlaybackState(force = false)
+            }
+        }
     }
 
     fun onQueryChange(value: String) {
@@ -151,6 +199,7 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
 
     fun seekTo(positionMs: Long) {
         controller?.seekTo(positionMs)
+        savePlaybackState(force = true)
     }
 
     fun positionMs(): Long = controller?.currentPosition?.coerceAtLeast(0L) ?: 0L
@@ -172,13 +221,14 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             if (!resolving.compareAndSet(false, true)) return@launch
             try {
+                val quality = earix.settings.snapshot().audioQuality
                 _state.update { it.copy(status = "Resolving ${track.title}…", error = null) }
                 val resolved =
                     withContext(Dispatchers.IO) {
                         resolveAudio(
                             earix.extractor,
                             track.videoId,
-                            "highest",
+                            quality.id,
                             System.currentTimeMillis() / 1000,
                         )
                     }
@@ -197,10 +247,18 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
                         .build()
                 c.setMediaItem(item)
                 c.prepare()
-                c.play()
+                if (startPositionMs > 0L) c.seekTo(startPositionMs)
+                startPositionMs = 0L
+                if (startPlaying) c.play() else c.pause()
+                startPlaying = true
+                if (!earix.settings.snapshot().crossfadeEnabled) {
+                    runCatching { c.volume = 1f }
+                }
                 _state.update {
                     it.copy(status = null, tier = resolved.tier, currentTrack = track, error = null)
                 }
+                earix.history.record(track.videoId, track.title, track.artist)
+                savePlaybackState(force = true)
                 loadLyrics(track)
             } catch (err: Exception) {
                 _state.update { it.copy(status = null, error = "Playback failed: ${err.message}") }
@@ -222,14 +280,149 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
 
     private fun loadLyrics(track: Track) {
         viewModelScope.launch {
+            val provider = earix.settings.snapshot().lyricsProvider
             val timeline =
-                runCatching { earix.lyrics.load(track.title, track.artist, track.durationMs) }
-                    .getOrNull()
+                runCatching {
+                    earix.lyrics.load(
+                        title = track.title,
+                        artist = track.artist,
+                        durationMs = track.durationMs,
+                        provider = provider,
+                        videoId = track.videoId,
+                    )
+                }.getOrNull()
             _state.update { it.copy(lyrics = timeline) }
         }
     }
 
+    // -----------------------------------------------------------------------
+    // Crossfade
+    // -----------------------------------------------------------------------
+
+    private fun tickCrossfade() {
+        val settings = earix.settings.snapshot()
+        val c = controller ?: return
+        if (!settings.crossfadeEnabled) return
+        if (crossfading.get() || !c.isPlaying) return
+        val duration = c.duration.takeIf { it > 0L } ?: return
+        val fadeMs = settings.crossfadeSeconds * 1_000L
+        if (!CrossfadePolicy.shouldStart(c.currentPosition, duration, fadeMs)) return
+        crossfading.set(true)
+        viewModelScope.launch { runCrossfade(fadeMs, duration) }
+    }
+
+    /**
+     * Fades the outgoing track down over the configured window, advances the
+     * queue through the existing [next] path and fades the incoming track up.
+     *
+     * This is a sequential fade on the single session player, not an overlap of
+     * two simultaneous tracks: overlapping needs a second player and a forwarding
+     * MediaSession, which would replace the playback architecture this build
+     * deliberately keeps. The fade timing, not the mixing, is what the audited
+     * policy defines.
+     */
+    private suspend fun runCrossfade(
+        fadeMs: Long,
+        duration: Long,
+    ) {
+        try {
+            val outgoing = _state.value.currentTrack?.videoId
+            while (true) {
+                val player = controller ?: return
+                if (!player.isPlaying) break
+                val position = player.currentPosition
+                val gain = CrossfadePolicy.outgoingGain(position, duration, fadeMs)
+                runCatching { player.volume = gain.coerceIn(0f, 1f) }
+                if (gain <= 0f || duration - position <= 80L) break
+                delay(60)
+            }
+            runCatching { controller?.volume = 0f }
+            next()
+
+            // Wait for the replacement to be audible; resolving a stream can take
+            // a moment, and fading in before that would ramp silence.
+            var waited = 0L
+            while (waited < 8_000L) {
+                delay(50)
+                waited += 50
+                val current = _state.value.currentTrack?.videoId
+                val player = controller ?: break
+                if (current != null && current != outgoing && player.isPlaying) break
+                if (current != null && current != outgoing && !player.isPlaying) break
+            }
+
+            val fadeInMs = fadeMs.coerceAtMost(1_500L)
+            val steps = (fadeInMs / 40L).toInt().coerceAtLeast(1)
+            for (step in 1..steps) {
+                runCatching { controller?.volume = step.toFloat() / steps.toFloat() }
+                delay(40)
+            }
+            runCatching { controller?.volume = 1f }
+        } finally {
+            crossfading.set(false)
+        }
+    }
+
+    // -----------------------------------------------------------------------
+    // Saved playback state
+    // -----------------------------------------------------------------------
+
+    private fun savePlaybackState(force: Boolean) {
+        if (!earix.settings.snapshot().savePlaybackState) return
+        val snapshot = _state.value.queue ?: return
+        if (snapshot.items.isEmpty()) return
+        val now = System.currentTimeMillis()
+        if (!force && now - lastSavedAtMs < 5_000L) return
+        lastSavedAtMs = now
+        val c = controller
+        earix.playbackState.save(
+            tracks =
+                snapshot.items.map {
+                    SavedTrack(
+                        videoId = it.videoId,
+                        title = it.title,
+                        artist = it.artist,
+                        durationMs = it.durationMs,
+                    )
+                },
+            index = snapshot.currentIndex ?: 0,
+            positionMs = c?.currentPosition ?: 0L,
+            wasPlaying = c?.isPlaying == true,
+        )
+    }
+
+    /** Cold-start restore, once per process and only when the setting is on. */
+    private fun restorePlayback() {
+        if (restored) return
+        restored = true
+        if (!earix.settings.snapshot().savePlaybackState) return
+        val saved = earix.playbackState.load() ?: return
+        val tracks =
+            saved.tracks.map {
+                Track(
+                    videoId = it.videoId,
+                    title = it.title,
+                    artist = it.artist,
+                    durationMs = it.durationMs,
+                )
+            }
+        viewModelScope.launch {
+            val snapshot =
+                withContext(Dispatchers.IO) {
+                    runCatching { engine.setQueue(tracks, saved.index) }.getOrNull()
+                } ?: return@launch
+            val track = snapshot.items.getOrNull(saved.index) ?: return@launch
+            _state.update {
+                it.copy(queue = snapshot, currentTrack = track, status = "Restoring playback…")
+            }
+            startPositionMs = saved.positionMs
+            startPlaying = saved.wasPlaying
+            playCurrent()
+        }
+    }
+
     override fun onCleared() {
+        savePlaybackState(force = true)
         controller?.release()
         controller = null
         super.onCleared()

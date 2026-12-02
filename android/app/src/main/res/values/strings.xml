@@ -1,4 +1,94 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Earix</string>
+
+    <!-- Settings -->
+    <string name="settings_title">Settings</string>
+    <string name="settings_tagline">Welcome to your frequency.</string>
+
+    <string name="settings_section_account">YouTube account</string>
+    <string name="settings_section_content">Content</string>
+    <string name="settings_section_audio">Audio</string>
+    <string name="settings_section_playback">Playback</string>
+    <string name="settings_section_history">Listening history</string>
+    <string name="settings_section_lyrics">Lyrics</string>
+    <string name="settings_section_backup">Backup</string>
+    <string name="settings_section_about">About us</string>
+
+    <string name="settings_signed_out">Not signed in</string>
+    <string name="settings_signed_out_desc">Browsing and playing songs never requires an account. Sign-in is not available in this build.</string>
+
+    <string name="settings_language">App language</string>
+    <string name="settings_language_desc">Used for the app interface.</string>
+    <string name="settings_quality">Audio quality</string>
+    <string name="settings_quality_desc">Only qualities the source actually provides are used.</string>
+    <string name="settings_auto_download">Automatically download liked songs</string>
+    <string name="settings_auto_download_desc">Off by default. Likes and downloads are not implemented in this build.</string>
+    <string name="settings_explicit">Play explicit content</string>
+    <string name="settings_explicit_desc">Filtering needs explicit-content metadata the current extractor does not provide.</string>
+
+    <string name="settings_normalize">Normalize volume</string>
+    <string name="settings_normalize_desc">Evens out quiet and loud tracks during playback.</string>
+    <string name="settings_skip_silence">Skip silence</string>
+    <string name="settings_skip_silence_desc">Jumps over silent passages without changing the queue.</string>
+
+    <string name="settings_equalizer">Equalizer</string>
+    <string name="settings_equalizer_desc">Ten bands, applied to the audio session.</string>
+    <string name="settings_eq_preset">Preset</string>
+    <string name="settings_eq_custom">Custom</string>
+    <string name="settings_eq_preamp">Preamp</string>
+    <string name="settings_eq_reset">Reset curve</string>
+
+    <string name="settings_save_state">Save playback state</string>
+    <string name="settings_save_state_desc">Restores the queue and position after a restart.</string>
+    <string name="settings_kill_service">Kill service on exit</string>
+    <string name="settings_kill_service_desc">Playback stops when the app is swiped away.</string>
+    <string name="settings_keep_alive">Keep service alive</string>
+    <string name="settings_keep_alive_desc">Keeps playback running after the app is dismissed. Turns off kill on exit.</string>
+    <string name="settings_crossfade">Crossfade</string>
+    <string name="settings_crossfade_desc">Fades between tracks instead of cutting.</string>
+    <string name="settings_crossfade_duration">Crossfade duration</string>
+    <string name="settings_crossfade_duration_desc">Length of the fade at the end of a track.</string>
+
+    <string name="settings_clear_history">Clear listening history</string>
+    <string name="settings_clear_history_desc">Removes played tracks only. Playlists, likes and settings are untouched.</string>
+    <string name="settings_history_count">%1$d tracks recorded</string>
+    <string name="settings_history_empty">Nothing recorded yet</string>
+    <string name="settings_history_cleared">Listening history cleared</string>
+    <string name="settings_dialog_clear_title">Clear listening history?</string>
+    <string name="settings_dialog_clear_body">This deletes the list of tracks you have played. It cannot be undone.</string>
+
+    <string name="settings_lyrics_provider">Main lyrics provider</string>
+    <string name="settings_lyrics_provider_desc">Where synced lyrics are looked up.</string>
+    <string name="settings_provider_lrclib">LRCLIB</string>
+    <string name="settings_provider_local">Local .lrc files</string>
+    <string name="settings_provider_off">Off</string>
+
+    <string name="settings_auto_backup">Automatic backup</string>
+    <string name="settings_auto_backup_desc">Off by default. There is no library database to back up in this build.</string>
+    <string name="settings_import_playlist">Import playlist</string>
+    <string name="settings_import_playlist_desc">Requires the playlist library, which is not implemented yet.</string>
+
+    <string name="settings_version">Version</string>
+    <string name="settings_version_desc">Rust Earix %1$s</string>
+    <string name="settings_about_us">About us</string>
+    <string name="settings_about_us_blank">Content to be supplied.</string>
+    <string name="settings_updates">Check for updates</string>
+    <string name="settings_updates_desc">No update system is connected yet, so this check is unavailable.</string>
+
+    <string name="settings_unavailable">Not in this build</string>
+    <string name="settings_cancel">Cancel</string>
+    <string name="settings_clear">Clear</string>
+    <string name="settings_seconds">%1$d s</string>
+
+    <string name="settings_quality_low">Low</string>
+    <string name="settings_quality_normal">Normal</string>
+    <string name="settings_quality_high">High</string>
+    <string name="settings_quality_highest">Highest</string>
+    <string name="settings_quality_highest_note">Uses whatever the source can actually deliver.</string>
+
+    <string name="settings_dialog_language">App language</string>
+    <string name="settings_dialog_quality">Audio quality</string>
+    <string name="settings_dialog_provider">Lyrics provider</string>
+    <string name="settings_dialog_crossfade">Crossfade duration</string>
 </resources>

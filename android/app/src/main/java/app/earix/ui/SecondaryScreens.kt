@@ -16,7 +16,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Group
 import androidx.compose.material.icons.rounded.LibraryMusic
-import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -30,9 +29,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 /**
- * The three remaining dock destinations. They exist so the dock never invents or
- * breaks a destination; Library, Listen Together and Settings are honest empty
- * states until their features are designed.
+ * The two remaining placeholder dock destinations. They exist so the dock never
+ * invents or breaks a destination; Library and Listen Together are honest empty
+ * states until their features are designed. Settings lives in SettingsScreen.kt.
  */
 
 @Composable
@@ -54,16 +53,6 @@ fun ListenTogetherScreen(contentPadding: PaddingValues) {
         contentPadding = contentPadding,
         icon = Icons.Rounded.Group,
         message = "Shared listening sessions are not available on this build yet.",
-    )
-}
-
-@Composable
-fun SettingsScreen(contentPadding: PaddingValues) {
-    ScreenScaffold(
-        title = "Settings",
-        contentPadding = contentPadding,
-        icon = Icons.Rounded.Settings,
-        message = "Playback, audio and appearance settings will be added here.",
     )
 }
 
