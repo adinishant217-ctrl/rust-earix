@@ -67,9 +67,15 @@ fun IntroScreen(onFinished: () -> Unit) {
         onDispose { controller?.show(WindowInsetsCompat.Type.systemBars()) }
     }
 
-    val player = remember { buildIntroPlayer(context) }
+    val introPlayer = remember { buildIntroPlayer(context) }
 
-    DisposableEffect(player) {
+    // Safety net: never trap the user on a broken/never-finishing clip.
+    LaunchedEffect(introPlayer) {
+        kotlinx.coroutines.delay(15_000)
+        finish()
+    }
+
+    DisposableEffect(introPlayer) {
         val listener =
             object : Player.Listener {
                 override fun onPlaybackStateChanged(playbackState: Int) {
@@ -81,16 +87,36 @@ fun IntroScreen(onFinished: () -> Unit) {
                     finish()
                 }
             }
-        player.addListener(listener)
-        player.setMediaItem(MediaItem.fromUri("asset:///$INTRO_ASSET"))
-        player.prepare()
-        player.playWhenReady = true
+        introPlayer.addListener(listener)
         onDispose {
-            player.removeListener(listener)
-            player.stop()
-            player.release()
+            introPlayer.removeListener(listener)
+            introPlayer.stop()
+            introPlayer.release()
         }
     }
+
+    // Surface callback is hoisted so it can be removed again on release.
+    val surfaceCallback =
+        object : android.view.SurfaceHolder.Callback {
+            override fun surfaceCreated(h: android.view.SurfaceHolder) {
+                runCatching {
+                    if (introPlayer.playbackState == Player.STATE_IDLE) {
+                        introPlayer.setMediaItem(MediaItem.fromUri("asset:///$INTRO_ASSET"))
+                        introPlayer.prepare()
+                        introPlayer.playWhenReady = true
+                    }
+                }
+            }
+
+            override fun surfaceChanged(
+                h: android.view.SurfaceHolder,
+                format: Int,
+                width: Int,
+                height: Int,
+            ) {}
+
+            override fun surfaceDestroyed(h: android.view.SurfaceHolder) {}
+        }
 
     Box(Modifier.fillMaxSize().background(Color.Black)) {
         AndroidView(
@@ -101,11 +127,29 @@ fun IntroScreen(onFinished: () -> Unit) {
                     resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT
                     setShutterBackgroundColor(android.graphics.Color.BLACK)
                     keepScreenOn = true
-                    this.player = player
+                    // Prepare only once a rendering surface is available, otherwise
+                    // ExoPlayer's video renderer stays disabled and a video-only
+                    // clip never advances to STATE_ENDED.
+                    val surfaceView = videoSurfaceView as? android.view.SurfaceView
+                    val holder = surfaceView?.holder
+                    holder?.addCallback(surfaceCallback)
+                    if (holder?.surface?.isValid == true &&
+                        introPlayer.playbackState == Player.STATE_IDLE
+                    ) {
+                        runCatching {
+                            introPlayer.setMediaItem(MediaItem.fromUri("asset:///$INTRO_ASSET"))
+                            introPlayer.prepare()
+                            introPlayer.playWhenReady = true
+                        }
+                    }
+                    this.player = introPlayer
                 }
             },
-            update = { it.player = player },
-            onRelease = { it.player = null },
+            update = { it.player = introPlayer },
+            onRelease = { pv ->
+                (pv.videoSurfaceView as? android.view.SurfaceView)?.holder?.removeCallback(surfaceCallback)
+                pv.player = null
+            },
         )
     }
 }
