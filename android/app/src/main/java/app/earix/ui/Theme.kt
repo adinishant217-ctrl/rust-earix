@@ -35,30 +35,30 @@ val EarixAccentDeep = Color(0xFF7C5CE0)
 /** Soft white for primary text. */
 val EarixText = Color(0xFFF5F2FB)
 
-/** Muted lavender/grey for secondary text. */
-val EarixMuted = Color(0xFF9D96B2)
+/** Muted cool grey for secondary text: readable but clearly secondary. */
+val EarixMuted = Color(0xFFB6B0C9)
 
 val EarixDanger = Color(0xFFFF8A8A)
 
-/** Vertical translucent fill shared by every glass surface. */
+/** Vertical translucent fill shared by every glass surface: dark tinted glass. */
 val GlassFill =
     Brush.verticalGradient(
         listOf(
-            Color(0x24FFFFFF),
-            Color(0x12FFFFFF),
-            Color(0x0AFFFFFF),
-            Color(0x16000000),
+            Color(0x2A1B1630),
+            Color(0x1E120F1E),
+            Color(0x160A090F),
+            Color(0x24000000),
         ),
     )
 
-/** Hairline border: bright at the top, lavender at the bottom. */
+/** Hairline border: soft lavender tint, low contrast, thin. */
 val GlassBorder =
     Brush.verticalGradient(
         listOf(
-            Color(0x66C4B5FD),
-            Color(0x1FFFFFFF),
-            Color(0x33A78BFA),
-            Color(0x14FFFFFF),
+            Color(0x33C4B5FD),
+            Color(0x0EFFFFFF),
+            Color(0x1EC4B5FD),
+            Color(0x08FFFFFF),
         ),
     )
 
@@ -66,8 +66,8 @@ val GlassBorder =
 val ActiveGlassFill =
     Brush.verticalGradient(
         listOf(
-            Color(0x5CA78BFA),
-            Color(0x2E7C5CE0),
+            Color(0x3AA78BFA),
+            Color(0x1C7C5CE0),
         ),
     )
 

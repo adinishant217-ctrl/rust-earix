@@ -6,8 +6,11 @@ import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -25,6 +28,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
@@ -206,7 +210,8 @@ fun SettingsScreen(
     }
 
     val topInset = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
-    val bottomPadding = contentPadding.calculateBottomPadding()
+    val bottomPadding =
+        contentPadding.calculateBottomPadding() + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
 
     Box(Modifier.fillMaxSize()) {
         LazyColumn(
@@ -639,13 +644,13 @@ private fun SettingsSection(
             Spacer(Modifier.width(9.dp))
             Text(
                 text = title.uppercase(),
-                color = EarixMuted,
+                color = EarixAccent.copy(alpha = 0.78f),
                 fontSize = 11.sp,
                 fontWeight = FontWeight.Medium,
                 letterSpacing = 1.1.sp,
             )
         }
-        GlassSurface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(26.dp), glow = 16.dp) {
+        GlassSurface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(26.dp), glow = 12.dp) {
             Column(Modifier.fillMaxWidth().padding(vertical = 2.dp), content = content)
         }
     }
@@ -676,7 +681,7 @@ private fun SwitchRow(
     onCheckedChange: (Boolean) -> Unit,
 ) {
     Row(
-        Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 14.dp),
+        Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {
@@ -731,7 +736,7 @@ private fun ValueRow(
             .fillMaxWidth()
             .clip(RoundedCornerShape(20.dp))
             .clickable(enabled = enabled, onClick = onClick)
-            .padding(horizontal = 18.dp, vertical = 14.dp),
+            .padding(horizontal = 18.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {
@@ -868,7 +873,7 @@ private fun EqualizerCard(
     }
     LaunchedEffect(draft) {
         delay(140)
-        if (draft != settings.equalizerBands) onBands(draft)
+        if (settings.equalizerEnabled && draft != settings.equalizerBands) onBands(draft)
     }
 
     Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 14.dp)) {
@@ -908,7 +913,13 @@ private fun EqualizerCard(
             )
         }
 
-        Spacer(Modifier.height(14.dp))
+        AnimatedVisibility(
+            visible = settings.equalizerEnabled,
+            enter = fadeIn(tween(220)) + expandVertically(tween(260)),
+            exit = fadeOut(tween(160)) + shrinkVertically(tween(220)),
+        ) {
+            Column {
+                Spacer(Modifier.height(14.dp))
 
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
@@ -1011,6 +1022,8 @@ private fun EqualizerCard(
                 modifier = Modifier.width(54.dp),
                 textAlign = TextAlign.End,
             )
+        }
+            }
         }
     }
 }

@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
@@ -81,6 +82,7 @@ fun HomeScreen(
             .verticalScroll(rememberScrollState())
             .padding(top = topInset + 10.dp)
             .padding(contentPadding)
+            .padding(bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding())
             .padding(horizontal = 22.dp),
         verticalArrangement = Arrangement.spacedBy(26.dp),
     ) {
@@ -165,7 +167,7 @@ private fun GreetingCard(greeting: String) {
     GlassSurface(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(30.dp),
-        glow = 24.dp,
+        glow = 10.dp,
     ) {
         Box(Modifier.fillMaxWidth().heightIn(min = 172.dp)) {
             Canvas(
@@ -181,7 +183,7 @@ private fun GreetingCard(greeting: String) {
                     .padding(start = 22.dp, end = 94.dp, top = 22.dp, bottom = 22.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp),
             ) {
-                GlassSurface(Modifier.size(38.dp), shape = CircleShape, glow = 6.dp) {
+                GlassSurface(Modifier.size(38.dp), shape = CircleShape, glow = 3.dp) {
                     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                         Icon(
                             imageVector = Icons.Rounded.GraphicEq,
@@ -299,7 +301,7 @@ private fun AddTile(label: String, icon: ImageVector, onClick: () -> Unit) {
     GlassSurface(
         modifier = Modifier.size(104.dp),
         shape = RoundedCornerShape(24.dp),
-        glow = 12.dp,
+        glow = 6.dp,
     ) {
         Column(
             Modifier
@@ -319,7 +321,7 @@ private fun AddTile(label: String, icon: ImageVector, onClick: () -> Unit) {
             Spacer(Modifier.height(8.dp))
             Text(
                 text = label,
-                color = EarixText.copy(alpha = 0.92f),
+                color = EarixText.copy(alpha = 0.98f),
                 fontSize = 12.sp,
                 fontWeight = FontWeight.Medium,
                 textAlign = TextAlign.Center,

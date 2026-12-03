@@ -64,7 +64,7 @@ fun EarixDock(
     GlassSurface(
         modifier = modifier.fillMaxWidth().height(66.dp),
         shape = RoundedCornerShape(33.dp),
-        glow = 26.dp,
+        glow = 10.dp,
     ) {
         BoxWithConstraints(Modifier.fillMaxSize().padding(horizontal = 8.dp, vertical = 8.dp)) {
             val itemWidth = maxWidth / destinations.size
@@ -82,7 +82,7 @@ fun EarixDock(
                     .padding(horizontal = 4.dp)
                     .clip(RoundedCornerShape(25.dp))
                     .background(ActiveGlassFill)
-                    .border(1.dp, Color(0x59C4B5FD), RoundedCornerShape(25.dp)),
+                    .border(0.5.dp, Color(0x30C4B5FD), RoundedCornerShape(25.dp)),
             )
             Row(Modifier.fillMaxSize()) {
                 destinations.forEach { destination ->
@@ -93,7 +93,7 @@ fun EarixDock(
                                 if (active) {
                                     EarixText
                                 } else {
-                                    EarixAccentBright.copy(alpha = 0.55f)
+                                    EarixAccentBright.copy(alpha = 0.65f)
                                 },
                             label = "dockTint",
                         )

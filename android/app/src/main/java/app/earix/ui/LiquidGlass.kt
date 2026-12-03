@@ -46,12 +46,12 @@ fun GlassSurface(
                     elevation = glow,
                     shape = shape,
                     clip = false,
-                    ambientColor = EarixAccent.copy(alpha = 0.30f),
-                    spotColor = EarixAccent.copy(alpha = 0.22f),
+                    ambientColor = EarixAccent.copy(alpha = 0.12f),
+                    spotColor = EarixAccent.copy(alpha = 0.08f),
                 )
                 .clip(shape)
                 .background(GlassFill)
-                .border(1.dp, GlassBorder, shape)
+                .border(0.5.dp, GlassBorder, shape)
                 .then(if (sheen) Modifier.sheen() else Modifier),
         content = content,
     )
@@ -64,7 +64,7 @@ private fun Modifier.sheen(): Modifier =
         drawRect(
             brush =
                 Brush.verticalGradient(
-                    colors = listOf(Color(0x26FFFFFF), Color(0x00FFFFFF)),
+                    colors = listOf(Color(0x0CFFFFFF), Color(0x00FFFFFF)),
                     endY = size.height * 0.55f,
                 ),
         )
