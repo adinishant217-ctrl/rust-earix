@@ -241,7 +241,10 @@ fun SettingsScreen(
             }
 
             item {
-                SettingsSection(stringResource(R.string.settings_section_content)) {
+                SettingsSection(
+                    title = stringResource(R.string.settings_section_content),
+                    fixedHeight = true,
+                ) {
                     ValueRow(
                         title = stringResource(R.string.settings_language),
                         value = settings.appLanguage.autonym,
@@ -635,6 +638,7 @@ private fun SettingsHeader() {
 @Composable
 private fun SettingsSection(
     title: String,
+    fixedHeight: Boolean = false,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -655,7 +659,15 @@ private fun SettingsSection(
                 letterSpacing = 1.1.sp,
             )
         }
-        GlassSurface(Modifier.fillMaxWidth().height(IntrinsicSize.Min), shape = RoundedCornerShape(26.dp), glow = 12.dp) {
+        GlassSurface(
+            modifier = if (fixedHeight) {
+                Modifier.fillMaxWidth().height(260.dp)
+            } else {
+                Modifier.fillMaxWidth().height(IntrinsicSize.Min)
+            },
+            shape = RoundedCornerShape(26.dp),
+            glow = 12.dp,
+        ) {
             Column(
                 Modifier.fillMaxWidth().padding(vertical = 2.dp),
                 verticalArrangement = Arrangement.Top,
