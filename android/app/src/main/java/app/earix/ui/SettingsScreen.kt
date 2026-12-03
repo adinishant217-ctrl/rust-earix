@@ -31,6 +31,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -650,8 +651,12 @@ private fun SettingsSection(
                 letterSpacing = 1.1.sp,
             )
         }
-        GlassSurface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(26.dp), glow = 12.dp) {
-            Column(Modifier.fillMaxWidth().padding(vertical = 2.dp), content = content)
+        GlassSurface(Modifier.fillMaxWidth().wrapContentHeight(), shape = RoundedCornerShape(26.dp), glow = 12.dp) {
+            Column(
+                Modifier.fillMaxWidth().wrapContentHeight().padding(vertical = 2.dp),
+                verticalArrangement = Arrangement.Top,
+                content = content,
+            )
         }
     }
 }
