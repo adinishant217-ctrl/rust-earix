@@ -110,7 +110,9 @@ private fun MainShell(vm: PlayerViewModel, state: UiState) {
         destination = EarixDestination.start
     }
 
-    // Room for the dock (66dp), its margins and the mini player.
+    // Shared clearance for every dock destination. Kept conservative (172 dp) so
+    // scrollable screens such as Home are not at risk of being obscured by the
+    // floating dock/mini-player. Settings computes its own precise clearance.
     val screenPadding = PaddingValues(bottom = 172.dp)
 
     Box(Modifier.fillMaxSize()) {

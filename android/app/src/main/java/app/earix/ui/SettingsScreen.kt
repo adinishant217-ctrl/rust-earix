@@ -31,7 +31,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.wrapContentHeight
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -211,9 +211,13 @@ fun SettingsScreen(
     }
 
     val topInset = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
-    val bottomPadding =
-        contentPadding.calculateBottomPadding() + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-
+    // Precise clearance for this screen: bottom margin (10) + dock (66) +
+    // inter-spacing (10) + mini-player (56) = 142 dp in the worst case where
+    // the mini-player is visible, plus the navigation bar inset. This replaces
+    // the previous reliance on the shared 172 dp padding for the final row.
+    val navBarsBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+    val dockClearance = 10.dp + 66.dp + 10.dp + 56.dp
+    val bottomPadding = dockClearance + navBarsBottom
     Box(Modifier.fillMaxSize()) {
         LazyColumn(
             modifier =
@@ -651,9 +655,9 @@ private fun SettingsSection(
                 letterSpacing = 1.1.sp,
             )
         }
-        GlassSurface(Modifier.fillMaxWidth().wrapContentHeight(), shape = RoundedCornerShape(26.dp), glow = 12.dp) {
+        GlassSurface(Modifier.fillMaxWidth().height(IntrinsicSize.Min), shape = RoundedCornerShape(26.dp), glow = 12.dp) {
             Column(
-                Modifier.fillMaxWidth().wrapContentHeight().padding(vertical = 2.dp),
+                Modifier.fillMaxWidth().padding(vertical = 2.dp),
                 verticalArrangement = Arrangement.Top,
                 content = content,
             )
