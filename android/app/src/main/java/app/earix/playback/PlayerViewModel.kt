@@ -13,6 +13,7 @@ import androidx.media3.common.Player
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
 import app.earix.EarixApp
+import app.earix.data.ImportedTrack
 import app.earix.data.SavedTrack
 import app.earix.data.SearchResult
 import java.util.concurrent.atomic.AtomicBoolean
@@ -55,6 +56,15 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Guards a single in-flight fade so two tickers cannot both fade the track. */
     private val crossfading = AtomicBoolean(false)
+
+    /**
+     * Bumped whenever a resolved track actually reaches the player.
+     *
+     * A crossfade waits for this instead of comparing video ids: two consecutive
+     * queue entries can legitimately be the same song, and a comparison would
+     * then wait forever and fade in late.
+     */
+    private var trackGeneration = 0
 
     /** Position/auto-play for the next resolved item, used only by a restore. */
     private var startPositionMs = 0L
@@ -120,6 +130,9 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             while (isActive) {
                 delay(100)
+                // Nothing to fade or save while paused: a pause is already saved
+                // by the isPlaying listener, so idling here costs no wakeups.
+                if (!_state.value.isPlaying) continue
                 tickCrossfade()
                 savePlaybackState(force = false)
             }
@@ -254,6 +267,7 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
                 if (!earix.settings.snapshot().crossfadeEnabled) {
                     runCatching { c.volume = 1f }
                 }
+                trackGeneration++
                 _state.update {
                     it.copy(status = null, tier = resolved.tier, currentTrack = track, error = null)
                 }
@@ -305,7 +319,16 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
         if (!settings.crossfadeEnabled) return
         if (crossfading.get() || !c.isPlaying) return
         val duration = c.duration.takeIf { it > 0L } ?: return
-        val fadeMs = settings.crossfadeSeconds * 1_000L
+        val queue = _state.value.queue
+        if (queue != null &&
+            !CrossfadePolicy.hasFollowingTrack(queue.repeat, queue.currentIndex, queue.items.size)
+        ) {
+            // Last track of a non-repeating queue: play it to the end instead of
+            // fading the listener into silence before playback stops.
+            return
+        }
+        val fadeMs = CrossfadePolicy.effectiveFadeMs(duration, settings.crossfadeSeconds * 1_000L)
+        if (fadeMs <= 0L) return
         if (!CrossfadePolicy.shouldStart(c.currentPosition, duration, fadeMs)) return
         crossfading.set(true)
         viewModelScope.launch { runCrossfade(fadeMs, duration) }
@@ -320,16 +343,24 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
      * MediaSession, which would replace the playback architecture this build
      * deliberately keeps. The fade timing, not the mixing, is what the audited
      * policy defines.
+     *
+     * Four ways out are handled explicitly: the user pauses (abort, restore
+     * volume), the user turns crossfade off (abort, restore volume), the queue has
+     * nothing left (advance stops, restore volume), and the next track fails to
+     * resolve (restore volume instead of waiting out the timeout). The `finally`
+     * is the single guarantee that the player is never left silent.
      */
     private suspend fun runCrossfade(
         fadeMs: Long,
         duration: Long,
     ) {
+        val generation = trackGeneration
+        val errorBefore = _state.value.error
         try {
-            val outgoing = _state.value.currentTrack?.videoId
             while (true) {
                 val player = controller ?: return
-                if (!player.isPlaying) break
+                if (!player.isPlaying) return
+                if (!earix.settings.snapshot().crossfadeEnabled) return
                 val position = player.currentPosition
                 val gain = CrossfadePolicy.outgoingGain(position, duration, fadeMs)
                 runCatching { player.volume = gain.coerceIn(0f, 1f) }
@@ -339,28 +370,69 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
             runCatching { controller?.volume = 0f }
             next()
 
-            // Wait for the replacement to be audible; resolving a stream can take
-            // a moment, and fading in before that would ramp silence.
+            // Wait until the replacement has actually reached the player; resolving
+            // a stream takes a moment, and fading in early would ramp silence.
             var waited = 0L
-            while (waited < 8_000L) {
+            while (waited < 8_000L && trackGeneration == generation) {
+                if (_state.value.error != null && _state.value.error != errorBefore) return
                 delay(50)
                 waited += 50
-                val current = _state.value.currentTrack?.videoId
-                val player = controller ?: break
-                if (current != null && current != outgoing && player.isPlaying) break
-                if (current != null && current != outgoing && !player.isPlaying) break
             }
+            if (trackGeneration == generation) return
 
             val fadeInMs = fadeMs.coerceAtMost(1_500L)
             val steps = (fadeInMs / 40L).toInt().coerceAtLeast(1)
             for (step in 1..steps) {
-                runCatching { controller?.volume = step.toFloat() / steps.toFloat() }
+                val player = controller ?: break
+                if (!player.isPlaying) break
+                runCatching { player.volume = step.toFloat() / steps.toFloat() }
                 delay(40)
             }
-            runCatching { controller?.volume = 1f }
         } finally {
+            // Pause, end of queue, a failed resolve or a turned-off switch: in
+            // every case the player must not be left at the faded-out volume.
+            runCatching { controller?.volume = 1f }
             crossfading.set(false)
         }
+    }
+
+    /**
+     * Imports playlist entries into the queue.
+     *
+     * Tracks already in the queue are skipped, so importing the same playlist
+     * twice cannot duplicate a queue, and nothing that is already queued is
+     * removed or reordered. Returns how many tracks were actually added.
+     */
+    suspend fun importPlaylist(tracks: List<ImportedTrack>): Int {
+        if (tracks.isEmpty()) return 0
+        val queued = _state.value.queue?.items?.mapTo(HashSet()) { it.videoId }.orEmpty()
+        val fresh = tracks.filterNot { it.videoId in queued }
+        if (fresh.isEmpty()) return 0
+        return appendToQueue(
+            fresh.map {
+                Track(
+                    videoId = it.videoId,
+                    title = it.title,
+                    artist = it.artist,
+                    durationMs = it.durationMs,
+                )
+            },
+        )
+    }
+
+    /**
+     * Appends validated playlist tracks to the Rust queue without touching what
+     * is playing or what is already queued. Returns how many were added.
+     */
+    suspend fun appendToQueue(tracks: List<Track>): Int {
+        if (tracks.isEmpty()) return 0
+        val before = _state.value.queue?.items?.size ?: 0
+        val snapshot =
+            withContext(Dispatchers.IO) {
+                runCatching { engine.append(tracks) }.getOrNull()
+            } ?: return 0
+        _state.update { it.copy(queue = snapshot) }
+        return (snapshot.items.size - before).coerceAtLeast(0)
     }
 
     // -----------------------------------------------------------------------

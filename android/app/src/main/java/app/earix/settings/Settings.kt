@@ -109,6 +109,30 @@ object SettingsKeys {
     const val MIN_CROSSFADE_SECONDS: Int = 2
     const val MAX_CROSSFADE_SECONDS: Int = 12
     const val DEFAULT_CROSSFADE_SECONDS: Int = 6
+
+    /**
+     * Every key this build understands. Backup restore only writes keys from
+     * this set, so an unknown (newer or hand-edited) key is skipped rather than
+     * smuggled into storage.
+     */
+    val ALL: Set<String> =
+        setOf(
+            LANGUAGE,
+            AUDIO_QUALITY,
+            AUTO_DOWNLOAD_LIKED,
+            PLAY_EXPLICIT,
+            NORMALIZE_VOLUME,
+            SKIP_SILENCE,
+            EQUALIZER_ENABLED,
+            EQUALIZER_BANDS,
+            EQUALIZER_PREAMP,
+            SAVE_PLAYBACK_STATE,
+            KILL_SERVICE_ON_EXIT,
+            KEEP_SERVICE_ALIVE,
+            CROSSFADE_ENABLED,
+            CROSSFADE_SECONDS,
+            LYRICS_PROVIDER,
+        )
 }
 
 /**

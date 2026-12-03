@@ -135,7 +135,11 @@ private fun MainShell(vm: PlayerViewModel, state: UiState) {
 
             EarixDestination.TOGETHER -> ListenTogetherScreen(screenPadding)
 
-            EarixDestination.SETTINGS -> SettingsScreen(screenPadding)
+            EarixDestination.SETTINGS ->
+                SettingsScreen(
+                    contentPadding = screenPadding,
+                    onImportPlaylist = { tracks -> vm.importPlaylist(tracks) },
+                )
         }
 
         Column(

@@ -65,16 +65,38 @@
     <string name="settings_provider_off">Off</string>
 
     <string name="settings_auto_backup">Automatic backup</string>
-    <string name="settings_auto_backup_desc">Off by default. There is no library database to back up in this build.</string>
+    <string name="settings_auto_backup_desc">Off by default. Scheduled backups are not available; back up manually below.</string>
+    <string name="settings_backup_now">Back up data</string>
+    <string name="settings_backup_now_desc">Saves settings, listening history and the saved queue to a file you choose.</string>
+    <string name="settings_backup_created">Backup saved</string>
+    <string name="settings_backup_failed">The backup could not be written</string>
+    <string name="settings_restore">Restore from backup</string>
+    <string name="settings_restore_desc">Validates the file, then asks before changing anything.</string>
+    <string name="settings_restore_title">Restore this backup?</string>
+    <string name="settings_restore_body">Settings from the file will be applied. %1$d history entries will be added to your existing history, so nothing already recorded is deleted. The saved queue will be replaced with %2$d tracks. Nothing starts playing.</string>
+    <string name="settings_restore_action">Restore</string>
+    <string name="settings_restore_done">Backup restored</string>
+    <string name="settings_restore_invalid">This backup cannot be restored: %1$s</string>
     <string name="settings_import_playlist">Import playlist</string>
-    <string name="settings_import_playlist_desc">Requires the playlist library, which is not implemented yet.</string>
+    <string name="settings_import_playlist_desc">Adds the YouTube tracks in an .m3u playlist to the current queue. Existing tracks are kept.</string>
+    <string name="settings_import_result">Added %1$d tracks · %2$d skipped · %3$d already queued</string>
+    <string name="settings_import_none">No playable tracks were found in that file</string>
+    <string name="settings_import_failed">That file could not be read</string>
 
     <string name="settings_version">Version</string>
     <string name="settings_version_desc">Rust Earix %1$s</string>
     <string name="settings_about_us">About us</string>
     <string name="settings_about_us_blank">Content to be supplied.</string>
     <string name="settings_updates">Check for updates</string>
-    <string name="settings_updates_desc">No update system is connected yet, so this check is unavailable.</string>
+    <string name="settings_updates_desc">Compares this build with the latest GitHub release. Nothing is downloaded automatically.</string>
+    <string name="settings_update_title">Check for updates</string>
+    <string name="settings_update_checking">Checking GitHub releases…</string>
+    <string name="settings_update_available">Version %1$s is available. This build is %2$s.</string>
+    <string name="settings_update_up_to_date">This build (%1$s) is the latest release.</string>
+    <string name="settings_update_none">No release has been published yet. This build is %1$s.</string>
+    <string name="settings_update_failed">The check failed: %1$s</string>
+    <string name="settings_update_open">Open release page</string>
+    <string name="settings_close">Close</string>
 
     <string name="settings_unavailable">Not in this build</string>
     <string name="settings_cancel">Cancel</string>

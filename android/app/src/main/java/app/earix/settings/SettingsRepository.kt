@@ -99,9 +99,105 @@ class SettingsRepository(private val store: PreferenceStore) {
         }
     }
 
+    /**
+     * The persisted form of the current settings, for a backup file.
+     *
+     * Values are written exactly as [persist] writes them, so a restore goes
+     * through the same parsing and clamping as a normal read.
+     */
+    fun exportValues(): Map<String, String> {
+        val settings = snapshot()
+        return linkedMapOf(
+            SettingsKeys.LANGUAGE to settings.appLanguage.tag,
+            SettingsKeys.AUDIO_QUALITY to settings.audioQuality.id,
+            SettingsKeys.AUTO_DOWNLOAD_LIKED to settings.autoDownloadLiked.toString(),
+            SettingsKeys.PLAY_EXPLICIT to settings.playExplicitContent.toString(),
+            SettingsKeys.NORMALIZE_VOLUME to settings.normalizeVolume.toString(),
+            SettingsKeys.SKIP_SILENCE to settings.skipSilence.toString(),
+            SettingsKeys.EQUALIZER_ENABLED to settings.equalizerEnabled.toString(),
+            SettingsKeys.EQUALIZER_BANDS to SettingsFormat.bandsToString(settings.equalizerBands),
+            SettingsKeys.EQUALIZER_PREAMP to SettingsFormat.formatDb(settings.equalizerPreampDb),
+            SettingsKeys.SAVE_PLAYBACK_STATE to settings.savePlaybackState.toString(),
+            SettingsKeys.KILL_SERVICE_ON_EXIT to settings.killServiceOnExit.toString(),
+            SettingsKeys.KEEP_SERVICE_ALIVE to settings.keepServiceAlive.toString(),
+            SettingsKeys.CROSSFADE_ENABLED to settings.crossfadeEnabled.toString(),
+            SettingsKeys.CROSSFADE_SECONDS to settings.crossfadeSeconds.toString(),
+            SettingsKeys.LYRICS_PROVIDER to settings.lyricsProvider.id,
+        )
+    }
+
+    /**
+     * Writes the known keys from a backup and re-reads the model.
+     *
+     * Unknown keys are ignored, unparseable values fall back to the default in
+     * [load], and the mutual exclusion of the two service switches is re-applied
+     * by [load] as well, so a restored file can never create a contradiction.
+     * Returns how many keys were recognised.
+     */
+    fun applyValues(values: Map<String, String>): Int {
+        synchronized(lock) {
+            var applied = 0
+            values.forEach { (key, value) ->
+                when (key) {
+                    SettingsKeys.LANGUAGE -> {
+                        store.putString(key, AppLanguage.fromTag(value).tag)
+                        applied++
+                    }
+                    SettingsKeys.AUDIO_QUALITY -> {
+                        store.putString(key, AudioQualitySetting.fromId(value).id)
+                        applied++
+                    }
+                    SettingsKeys.AUTO_DOWNLOAD_LIKED,
+                    SettingsKeys.PLAY_EXPLICIT,
+                    SettingsKeys.NORMALIZE_VOLUME,
+                    SettingsKeys.SKIP_SILENCE,
+                    SettingsKeys.EQUALIZER_ENABLED,
+                    SettingsKeys.SAVE_PLAYBACK_STATE,
+                    SettingsKeys.KILL_SERVICE_ON_EXIT,
+                    SettingsKeys.KEEP_SERVICE_ALIVE,
+                    SettingsKeys.CROSSFADE_ENABLED
+                    -> {
+                        value.toBooleanStrictOrNull()?.let {
+                            store.putBoolean(key, it)
+                            applied++
+                        }
+                    }
+                    SettingsKeys.EQUALIZER_BANDS -> {
+                        store.putString(key, SettingsFormat.bandsToString(SettingsFormat.bandsFromString(value)))
+                        applied++
+                    }
+                    SettingsKeys.EQUALIZER_PREAMP -> {
+                        val db = value.toFloatOrNull()?.takeIf { it.isFinite() }
+                        if (db != null) {
+                            store.putString(
+                                key,
+                                SettingsFormat.formatDb(
+                                    db.coerceIn(EqualizerDefaults.MIN_PREAMP_DB, EqualizerDefaults.MAX_PREAMP_DB),
+                                ),
+                            )
+                            applied++
+                        }
+                    }
+                    SettingsKeys.CROSSFADE_SECONDS -> {
+                        value.toIntOrNull()?.let {
+                            store.putInt(key, SettingsFormat.clampCrossfadeSeconds(it))
+                            applied++
+                        }
+                    }
+                    SettingsKeys.LYRICS_PROVIDER -> {
+                        store.putString(key, LyricsProvider.fromId(value).id)
+                        applied++
+                    }
+                }
+            }
+            _state.value = load()
+            return applied
+        }
+    }
+
     private fun load(): Settings {
         val defaults = Settings()
-        return Settings(
+        val loaded = Settings(
             appLanguage = AppLanguage.fromTag(store.string(SettingsKeys.LANGUAGE)),
             audioQuality = AudioQualitySetting.fromId(store.string(SettingsKeys.AUDIO_QUALITY)),
             autoDownloadLiked = store.boolean(SettingsKeys.AUTO_DOWNLOAD_LIKED, defaults.autoDownloadLiked),
@@ -128,6 +224,14 @@ class SettingsRepository(private val store: PreferenceStore) {
                 ),
             lyricsProvider = LyricsProvider.fromId(store.string(SettingsKeys.LYRICS_PROVIDER)),
         )
+        // Storage can be written by an older build (or a restored backup). Kill
+        // on exit and keep alive are opposites, so a contradictory pair is
+        // resolved here, in the one place that reads storage, not in the UI.
+        return if (loaded.killServiceOnExit && loaded.keepServiceAlive) {
+            loaded.copy(keepServiceAlive = false)
+        } else {
+            loaded
+        }
     }
 
     private fun persist(settings: Settings) {

@@ -87,6 +87,10 @@ class LoudnessNormalizer(
                 val value = input.get(start + i) * gain
                 out.put(value.coerceIn(PCM16_MIN, PCM16_MAX).toInt().toShort())
             }
+            // Absolute reads above do not move the buffer, so the position is
+            // advanced here. Without this the trailing copy below would re-read
+            // every sample and overrun the output buffer.
+            input.position(start + samples)
             frame += block
         }
 
@@ -94,7 +98,10 @@ class LoudnessNormalizer(
             out.put(input.get())
         }
         inputBuffer.position(inputBuffer.limit())
-        output.flip()
+        // Writing through the ShortBuffer view does not move the byte buffer, so
+        // the view's position is what tells the sink how much audio was produced.
+        out.flip()
+        output.position(0).limit(out.remaining() * Short.SIZE_BYTES)
     }
 
     private companion object {

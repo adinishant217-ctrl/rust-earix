@@ -40,6 +40,32 @@ class HistoryStore(
         store.putString(KEY_HISTORY, encode(next))
     }
 
+    /**
+     * Adds entries from a backup without ever removing a local one.
+     *
+     * The union is by video id keeping the most recent play, then ordered newest
+     * first and capped like a normal [record]. Returns how many ids were new, so
+     * a restore can report a real number instead of a guess.
+     */
+    fun merge(other: List<HistoryEntry>): Int {
+        if (other.isEmpty()) return 0
+        val existing = entries()
+        val existingIds = existing.mapTo(HashSet()) { it.videoId }
+        val byId = LinkedHashMap<String, HistoryEntry>(existing.size + other.size)
+        (existing + other).forEach { entry ->
+            if (entry.videoId.isBlank()) return@forEach
+            val current = byId[entry.videoId]
+            if (current == null || entry.playedAtMs > current.playedAtMs) byId[entry.videoId] = entry
+        }
+        val merged = byId.values.sortedByDescending { it.playedAtMs }.take(limit)
+        if (merged.isNotEmpty()) store.putString(KEY_HISTORY, encode(merged))
+        return other
+            .map { it.videoId }
+            .filter { it.isNotBlank() && it !in existingIds }
+            .toSet()
+            .size
+    }
+
     /** Deletes the listening history only. */
     fun clear() {
         store.putString(KEY_HISTORY, "")

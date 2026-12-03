@@ -110,7 +110,24 @@ class EqualizerAudioProcessor(
             out.put(input.get())
         }
         inputBuffer.position(inputBuffer.limit())
-        output.flip()
+        publish(out, output)
+    }
+
+    /**
+     * Hands the samples written through the [ShortBuffer] view back to the byte
+     * buffer.
+     *
+     * A view keeps its own position, so writing through it does not move the
+     * parent `ByteBuffer`; flipping the parent directly would publish a
+     * zero-length buffer and the sink would play silence. The view's position is
+     * therefore the authoritative sample count.
+     */
+    private fun publish(
+        out: java.nio.ShortBuffer,
+        output: ByteBuffer,
+    ) {
+        out.flip()
+        output.position(0).limit(out.remaining() * Short.SIZE_BYTES)
     }
 
     private fun copyThrough(inputBuffer: ByteBuffer) {

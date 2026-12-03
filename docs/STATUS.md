@@ -142,8 +142,21 @@ Genuinely wired in this build:
 - **Audio quality** — the selected id is passed to `resolveAudio`, so it drives
 the Rust quality ladder (`low`/`normal`/`high`/`highest`, default highest).
 - **Equalizer** — ten peaking biquads inserted into the ExoPlayer audio sink,
-22 presets, preamp, reset. Applied without rebuilding the player.
-- **Normalize volume** — block-RMS leveler in the same audio sink.
+22 presets, preamp, reset. Applied without rebuilding the player. Curve changes
+reuse the existing filter history; the flat curve is a byte copy.
+- **Normalize volume** — block-RMS leveler in the same audio sink, with separate
+attack and release and a gain hold on digital silence.
+
+Both processors write through a `ShortBuffer` view, so the produced sample count
+is taken from the view's position before publishing the byte buffer. Two bugs
+found by the DSP buffer tests and fixed: the normalizer never advanced its input
+(overrunning the output on every buffer), and both processors flipped the parent
+byte buffer without accounting for view writes, which published a zero-length
+buffer — enabling either effect would have played silence.
+
+Measured on this host's JVM (single 44.1 kHz stereo stream, 60.4 s of audio, not
+a device profile): equalizer bypass 0.4 ms, ten bands active 448 ms (≈135×
+realtime, under 1% of one core), normalizer 25 ms (≈2 400× realtime).
 - **Skip silence** — `ExoPlayer.setSkipSilenceEnabled`, live.
 - **Crossfade** (default off, 2-12 s) — fade-out/advance/fade-in driven by the
 same timing policy as `earix-core/timing.rs`.
@@ -158,13 +171,34 @@ its own preference file, with a confirmation dialog; it deletes only that key.
 - **App language** — English (default), Hindi, Spanish; per-app locale on
 Android 13+, configuration override below it. Only the Settings screen's own
 strings are translated so far.
+- **Back up data** — writes a versioned, CRC32-checksummed text file of the three
+things this build stores: settings, listening history and the optional saved
+queue. **Restore** validates magic, version, checksum and section counts before
+anything is written, then asks for confirmation. Settings are applied for known
+keys only, history is merged (an older file can never delete newer plays), and
+the saved queue is replaced only when the file carries one and save-playback is
+on. A restore never starts audio.
+- **Import playlist** — reads M3U/M3U8 or a plain list of YouTube URLs/ids,
+validates every entry, drops repeats and anything already queued, and appends to
+the Rust queue. Nothing already queued is removed or reordered.
+- **Check for updates** — asks GitHub for this repository's latest published
+release and compares tags with the installed `BuildConfig.VERSION_NAME`. It
+reports available/up-to-date/no-release/failure and only offers to open the
+release page; nothing is downloaded or installed.
 
 Present but honestly unavailable (labelled `Not in this build`, not toggleable):
-YouTube sign-in, automatic download of liked songs, explicit-content filtering
-(the extractor exposes no explicit flag), automatic backup and playlist import
-(no library/playlist database exists), and update checks (no update system).
-Listen Together settings are deliberately absent until the feature exists.
-The About Us body is blank pending copy.
+YouTube sign-in (the Rust crate only builds a `SAPISIDHASH` header from a cookie
+string, and neither extractor fork is given cookies, so a sign-in could not
+affect the catalogue), automatic download of liked songs (no likes model, and
+`earix-core::download` is a state machine with no downloader, Media3 download
+service or storage path), explicit-content filtering (neither extractor fork nor
+`VideoDetails` exposes an explicit flag, and guessing from titles is not
+acceptable), and scheduled automatic backup (no scheduler was added;
+manual backup/restore above is real). Listen Together settings are deliberately
+absent until the feature exists. The About Us body is blank pending copy.
+
+Local `.lrc` lyrics remain limited: the folder is app-private and this build has
+no file-import UI for it, so in practice LRCLIB is the usable provider.
 
 ### Not done in this milestone
 
@@ -172,5 +206,10 @@ The About Us body is blank pending copy.
   notification button are wired to existing destinations or intentionally inert.
 - Library and Listen Together are visual placeholders only.
 - Settings is implemented, but the YouTube account, likes/downloads, explicit
-  filtering, backup and update rows are honest "not in this build" rows.
+  filtering and scheduled backup rows are honest "not in this build" rows.
+- Crossfade is sequential (fade out, advance, fade in) on the single session
+  player. True overlap needs a second player plus a forwarding `MediaSession`;
+  see the note in `PlayerViewModel.runCrossfade`.
 - No device or emulator has rendered this UI, so none of it is device-verified.
+  The four new settings paths (backup, restore, import, update) use SAF and an
+  HTTP call that were never exercised on a device.

@@ -1,5 +1,10 @@
 package app.earix.ui
 
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -45,6 +50,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -65,6 +71,14 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.earix.BuildConfig
 import app.earix.EarixApp
 import app.earix.R
+import app.earix.data.BackupFormat
+import app.earix.data.BackupPayload
+import app.earix.data.BackupRepository
+import app.earix.data.BackupResult
+import app.earix.data.ImportedTrack
+import app.earix.data.PlaylistImport
+import app.earix.data.UpdateChecker
+import app.earix.data.UpdateResult
 import app.earix.playback.EQUALIZER_BANDS_HZ
 import app.earix.playback.EQUALIZER_PRESETS
 import app.earix.playback.EqualizerPreset
@@ -77,7 +91,13 @@ import app.earix.settings.LyricsProvider
 import app.earix.settings.Settings
 import app.earix.settings.SettingsFormat
 import app.earix.settings.SettingsKeys
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /**
  * The Settings destination.
@@ -92,7 +112,10 @@ import kotlinx.coroutines.delay
  * cannot be toggled, rather than pretending to work.
  */
 @Composable
-fun SettingsScreen(contentPadding: PaddingValues) {
+fun SettingsScreen(
+    contentPadding: PaddingValues,
+    onImportPlaylist: suspend (List<ImportedTrack>) -> Int,
+) {
     val context = LocalContext.current
     val app = context.applicationContext as EarixApp
     val settings by app.settings.state.collectAsStateWithLifecycle()
@@ -102,6 +125,78 @@ fun SettingsScreen(contentPadding: PaddingValues) {
     var message by remember { mutableStateOf<String?>(null) }
     val historyCount = remember(historyVersion) { app.history.size() }
     val clearedMessage = stringResource(R.string.settings_history_cleared)
+
+    val scope = rememberCoroutineScope()
+    val backup =
+        remember(app) {
+            BackupRepository(app.settings, app.history, app.playbackState, BuildConfig.VERSION_NAME)
+        }
+    var pendingRestore by remember { mutableStateOf<BackupPayload?>(null) }
+    var updateResult by remember { mutableStateOf<UpdateResult?>(null) }
+    var checkingUpdate by remember { mutableStateOf(false) }
+    val backupFileName =
+        remember {
+            "earix-backup-" + SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date()) + ".txt"
+        }
+
+    val createBackup =
+        rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/plain")) { uri ->
+            if (uri != null) {
+                scope.launch {
+                    val written = writeTextTo(context, uri, backup.export())
+                    message =
+                        context.getString(
+                            if (written) R.string.settings_backup_created else R.string.settings_backup_failed,
+                        )
+                }
+            }
+        }
+
+    val pickBackup =
+        rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+            if (uri != null) {
+                scope.launch {
+                    val text = readTextFrom(context, uri)
+                    when (val parsed = text?.let { backup.inspect(it) }) {
+                        is BackupResult.Ok -> pendingRestore = parsed.payload
+                        is BackupResult.Invalid ->
+                            message = context.getString(R.string.settings_restore_invalid, parsed.reason)
+                        null ->
+                            message =
+                                context.getString(
+                                    R.string.settings_restore_invalid,
+                                    context.getString(R.string.settings_import_failed),
+                                )
+                    }
+                }
+            }
+        }
+
+    val pickPlaylist =
+        rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+            if (uri != null) {
+                scope.launch {
+                    val text = readTextFrom(context, uri)
+                    if (text == null) {
+                        message = context.getString(R.string.settings_import_failed)
+                        return@launch
+                    }
+                    val parsed = PlaylistImport.parse(text)
+                    val added = onImportPlaylist(parsed.tracks)
+                    message =
+                        if (parsed.tracks.isEmpty()) {
+                            context.getString(R.string.settings_import_none)
+                        } else {
+                            context.getString(
+                                R.string.settings_import_result,
+                                added,
+                                parsed.rejected + parsed.duplicates,
+                                (parsed.tracks.size - added).coerceAtLeast(0),
+                            )
+                        }
+                }
+            }
+        }
 
     LaunchedEffect(message) {
         if (message != null) {
@@ -280,11 +375,21 @@ fun SettingsScreen(contentPadding: PaddingValues) {
                     )
                     SettingsDivider()
                     ActionRow(
+                        title = stringResource(R.string.settings_backup_now),
+                        subtitle = stringResource(R.string.settings_backup_now_desc),
+                        onClick = { createBackup.launch(backupFileName) },
+                    )
+                    SettingsDivider()
+                    ActionRow(
+                        title = stringResource(R.string.settings_restore),
+                        subtitle = stringResource(R.string.settings_restore_desc),
+                        onClick = { pickBackup.launch(arrayOf("text/plain", "*/*")) },
+                    )
+                    SettingsDivider()
+                    ActionRow(
                         title = stringResource(R.string.settings_import_playlist),
                         subtitle = stringResource(R.string.settings_import_playlist_desc),
-                        enabled = false,
-                        unavailable = true,
-                        onClick = { },
+                        onClick = { pickPlaylist.launch(arrayOf("audio/x-mpegurl", "audio/mpegurl", "text/plain", "*/*")) },
                     )
                 }
             }
@@ -305,10 +410,21 @@ fun SettingsScreen(contentPadding: PaddingValues) {
                     SettingsDivider()
                     ActionRow(
                         title = stringResource(R.string.settings_updates),
-                        subtitle = stringResource(R.string.settings_updates_desc),
-                        enabled = false,
-                        unavailable = true,
-                        onClick = { },
+                        subtitle =
+                            if (checkingUpdate) {
+                                stringResource(R.string.settings_update_checking)
+                            } else {
+                                stringResource(R.string.settings_updates_desc)
+                            },
+                        enabled = !checkingUpdate,
+                        onClick = {
+                            checkingUpdate = true
+                            scope.launch {
+                                updateResult =
+                                    UpdateChecker(installedVersion = BuildConfig.VERSION_NAME).check()
+                                checkingUpdate = false
+                            }
+                        },
                     )
                 }
             }
@@ -404,6 +520,43 @@ fun SettingsScreen(contentPadding: PaddingValues) {
             )
 
         null -> Unit
+    }
+
+    pendingRestore?.let { payload ->
+        ConfirmDialog(
+            title = stringResource(R.string.settings_restore_title),
+            body =
+                stringResource(
+                    R.string.settings_restore_body,
+                    payload.summary.historyCount,
+                    payload.summary.queueTracks,
+                ),
+            confirmLabel = stringResource(R.string.settings_restore_action),
+            onDismiss = { pendingRestore = null },
+            onConfirm = {
+                pendingRestore = null
+                val outcome = backup.restore(payload)
+                historyVersion += 1
+                message = context.getString(R.string.settings_restore_done)
+                if (outcome.settingsApplied > 0) {
+                    // A restored language must be applied the same way the picker does.
+                    LanguageManager.apply(context, app.settings.snapshot().appLanguage)
+                }
+            },
+        )
+    }
+
+    updateResult?.let { result ->
+        UpdateDialog(
+            result = result,
+            onDismiss = { updateResult = null },
+            onOpen = { url ->
+                updateResult = null
+                runCatching {
+                    context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+                }
+            },
+        )
     }
 
     if (confirmClear) {
@@ -994,3 +1147,110 @@ private fun ConfirmDialog(
         }
     }
 }
+
+/**
+ * The result of a real update check, never a placeholder.
+ *
+ * There is no in-app installer, so the only action is opening the release page
+ * in a browser — the user decides whether to act on it.
+ */
+@Composable
+private fun UpdateDialog(
+    result: UpdateResult,
+    onDismiss: () -> Unit,
+    onOpen: (String) -> Unit,
+) {
+    val body: String
+    val url: String?
+    when (result) {
+        is UpdateResult.Available -> {
+            body = stringResource(R.string.settings_update_available, result.latest, result.installed)
+            url = result.url
+        }
+        is UpdateResult.UpToDate -> {
+            body = stringResource(R.string.settings_update_up_to_date, result.installed)
+            url = result.url
+        }
+        is UpdateResult.NoReleases -> {
+            body = stringResource(R.string.settings_update_none, result.installed)
+            url = null
+        }
+        is UpdateResult.Failed -> {
+            body = stringResource(R.string.settings_update_failed, result.reason)
+            url = null
+        }
+    }
+    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        Box(
+            Modifier.fillMaxSize().background(Color(0xB3000000)).padding(32.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            GlassSurface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(28.dp), glow = 22.dp) {
+                Column(Modifier.fillMaxWidth().padding(22.dp)) {
+                    Text(
+                        text = stringResource(R.string.settings_update_title),
+                        color = EarixText,
+                        fontSize = 17.sp,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    Text(body, color = EarixMuted, fontSize = 13.sp, lineHeight = 18.sp)
+                    Spacer(Modifier.height(18.dp))
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                        TextButton(onClick = onDismiss) {
+                            Text(stringResource(R.string.settings_close), color = EarixMuted, fontSize = 14.sp)
+                        }
+                        if (url != null) {
+                            Spacer(Modifier.width(6.dp))
+                            TextButton(onClick = { onOpen(url) }) {
+                                Text(
+                                    stringResource(R.string.settings_update_open),
+                                    color = EarixAccentBright,
+                                    fontSize = 14.sp,
+                                    fontWeight = FontWeight.Medium,
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** Reads a picked document, bounded so a huge file cannot be loaded whole. */
+private suspend fun readTextFrom(
+    context: Context,
+    uri: Uri,
+): String? =
+    withContext(Dispatchers.IO) {
+        runCatching {
+            context.contentResolver.openInputStream(uri)?.use { stream ->
+                stream.bufferedReader().use { reader ->
+                    val out = StringBuilder()
+                    val buffer = CharArray(8 * 1024)
+                    while (true) {
+                        val read = reader.read(buffer)
+                        if (read <= 0) break
+                        out.append(buffer, 0, read)
+                        if (out.length > BackupFormat.MAX_CHARS) break
+                    }
+                    out.toString()
+                }
+            }
+        }.getOrNull()
+    }
+
+private suspend fun writeTextTo(
+    context: Context,
+    uri: Uri,
+    text: String,
+): Boolean =
+    withContext(Dispatchers.IO) {
+        runCatching {
+            context.contentResolver.openOutputStream(uri)?.use { out ->
+                out.write(text.toByteArray(Charsets.UTF_8))
+                true
+            } ?: false
+        }.getOrDefault(false)
+    }

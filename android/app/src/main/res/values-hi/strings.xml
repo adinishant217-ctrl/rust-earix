@@ -62,16 +62,38 @@
     <string name="settings_provider_off">बंद</string>
 
     <string name="settings_auto_backup">स्वचालित बैकअप</string>
-    <string name="settings_auto_backup_desc">डिफ़ॉल्ट रूप से बंद। इस बिल्ड में बैकअप के लिए कोई लाइब्रेरी डेटाबेस नहीं है।</string>
+    <string name="settings_auto_backup_desc">डिफ़ॉल्ट रूप से बंद। निर्धारित बैकअप उपलब्ध नहीं है; नीचे से मैन्युअल बैकअप लें।</string>
+    <string name="settings_backup_now">डेटा का बैकअप लें</string>
+    <string name="settings_backup_now_desc">सेटिंग्स, सुनने का इतिहास और सहेजी गई कतार आपकी चुनी फ़ाइल में सहेजता है।</string>
+    <string name="settings_backup_created">बैकअप सहेजा गया</string>
+    <string name="settings_backup_failed">बैकअप लिखा नहीं जा सका</string>
+    <string name="settings_restore">बैकअप से पुनर्स्थापित करें</string>
+    <string name="settings_restore_desc">पहले फ़ाइल जाँचता है, फिर कुछ बदलने से पहले पूछता है।</string>
+    <string name="settings_restore_title">यह बैकअप पुनर्स्थापित करें?</string>
+    <string name="settings_restore_body">फ़ाइल की सेटिंग्स लागू होंगी। %1$d इतिहास प्रविष्टियाँ आपके मौजूदा इतिहास में जुड़ेंगी, कोई पुरानी प्रविष्टि नहीं हटेगी। सहेजी गई कतार %2$d ट्रैक से बदल दी जाएगी। कुछ भी चलना शुरू नहीं होगा।</string>
+    <string name="settings_restore_action">पुनर्स्थापित करें</string>
+    <string name="settings_restore_done">बैकअप पुनर्स्थापित हो गया</string>
+    <string name="settings_restore_invalid">यह बैकअप पुनर्स्थापित नहीं हो सकता: %1$s</string>
     <string name="settings_import_playlist">प्लेलिस्ट आयात करें</string>
-    <string name="settings_import_playlist_desc">प्लेलिस्ट लाइब्रेरी चाहिए, जो अभी लागू नहीं है।</string>
+    <string name="settings_import_playlist_desc">.m3u प्लेलिस्ट के YouTube ट्रैक मौजूदा कतार में जोड़ता है। पुराने ट्रैक बने रहते हैं।</string>
+    <string name="settings_import_result">%1$d ट्रैक जोड़े गए · %2$d छोड़े गए · %3$d पहले से कतार में</string>
+    <string name="settings_import_none">उस फ़ाइल में कोई चलाने योग्य ट्रैक नहीं मिला</string>
+    <string name="settings_import_failed">वह फ़ाइल पढ़ी नहीं जा सकी</string>
 
     <string name="settings_version">संस्करण</string>
     <string name="settings_version_desc">Rust Earix %1$s</string>
     <string name="settings_about_us">हमारे बारे में</string>
     <string name="settings_about_us_blank">सामग्री बाद में दी जाएगी।</string>
     <string name="settings_updates">अपडेट जाँचें</string>
-    <string name="settings_updates_desc">अभी कोई अपडेट सिस्टम जुड़ा नहीं है, इसलिए यह जाँच उपलब्ध नहीं है।</string>
+    <string name="settings_updates_desc">इस बिल्ड की तुलना नवीनतम GitHub रिलीज़ से करता है। कुछ भी स्वतः डाउनलोड नहीं होता।</string>
+    <string name="settings_update_title">अपडेट जाँचें</string>
+    <string name="settings_update_checking">GitHub रिलीज़ जाँची जा रही हैं…</string>
+    <string name="settings_update_available">संस्करण %1$s उपलब्ध है। यह बिल्ड %2$s है।</string>
+    <string name="settings_update_up_to_date">यह बिल्ड (%1$s) नवीनतम रिलीज़ है।</string>
+    <string name="settings_update_none">अभी कोई रिलीज़ प्रकाशित नहीं हुई। यह बिल्ड %1$s है।</string>
+    <string name="settings_update_failed">जाँच विफल रही: %1$s</string>
+    <string name="settings_update_open">रिलीज़ पेज खोलें</string>
+    <string name="settings_close">बंद करें</string>
 
     <string name="settings_unavailable">इस बिल्ड में नहीं</string>
     <string name="settings_cancel">रद्द करें</string>

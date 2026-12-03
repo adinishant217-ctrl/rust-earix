@@ -57,6 +57,31 @@ class CrossfadePolicyTest {
     fun `a fade as long as the track is treated as a full fade`() {
         assertEquals(1f, CrossfadePolicy.progress(1_000, 5_000, 5_000), 0f)
     }
+
+    @Test
+    fun `a fade longer than the track is capped at half the track`() {
+        assertEquals(5_000L, CrossfadePolicy.effectiveFadeMs(10_000, 6_000))
+        assertEquals(1_500L, CrossfadePolicy.effectiveFadeMs(3_000, 12_000))
+        assertEquals(0L, CrossfadePolicy.effectiveFadeMs(null, 6_000))
+        assertEquals(0L, CrossfadePolicy.effectiveFadeMs(1_500, 6_000))
+        assertEquals(0L, CrossfadePolicy.effectiveFadeMs(60_000, 0))
+    }
+
+    @Test
+    fun `the capped fade starts half way through a short track`() {
+        val fade = CrossfadePolicy.effectiveFadeMs(3_000, 12_000)
+        assertFalse(CrossfadePolicy.shouldStart(1_499, 3_000, fade))
+        assertTrue(CrossfadePolicy.shouldStart(1_500, 3_000, fade))
+    }
+
+    @Test
+    fun `only the last track of a non-repeating queue has no successor`() {
+        assertFalse(CrossfadePolicy.hasFollowingTrack("off", 2, 3))
+        assertTrue(CrossfadePolicy.hasFollowingTrack("off", 1, 3))
+        assertTrue(CrossfadePolicy.hasFollowingTrack("all", 2, 3))
+        assertTrue(CrossfadePolicy.hasFollowingTrack("one", 2, 3))
+        assertFalse(CrossfadePolicy.hasFollowingTrack("off", 0, 0))
+    }
 }
 
 class ServiceLifecycleTest {
