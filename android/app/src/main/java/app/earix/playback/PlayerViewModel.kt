@@ -15,14 +15,17 @@ import androidx.media3.session.SessionToken
 import app.earix.EarixApp
 import app.earix.data.ImportedTrack
 import app.earix.data.SavedTrack
+import app.earix.data.SearchItem
 import app.earix.data.SearchResult
 import java.util.concurrent.atomic.AtomicBoolean
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import uniffi.earix_ffi.LyricsTimeline
@@ -35,7 +38,10 @@ import uniffi.earix_ffi.resolveAudio
 data class UiState(
     val query: String = "",
     val searching: Boolean = false,
-    val results: List<SearchResult> = emptyList(),
+    val results: List<SearchItem> = emptyList(),
+    val suggestions: List<String> = emptyList(),
+    val suggesting: Boolean = false,
+    val historyRevision: Int = 0,
     val queue: QueueSnapshot? = null,
     val currentTrack: Track? = null,
     val isPlaying: Boolean = false,
@@ -139,30 +145,82 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    private var suggestJob: Job? = null
+    private var searchJob: Job? = null
+    private var suggestGeneration: Long = 0
+    private var searchGeneration: Long = 0
+
     fun onQueryChange(value: String) {
-        _state.update { it.copy(query = value) }
+        suggestJob?.cancel()
+        searchJob?.cancel()
+        searchGeneration++
+        _state.update {
+            it.copy(
+                query = value,
+                searching = false,
+                results = emptyList(),
+                suggestions = emptyList(),
+                suggesting = false,
+                error = null,
+            )
+        }
+        if (value.isBlank()) {
+            return
+        }
+        val generation = ++suggestGeneration
+        suggestJob = viewModelScope.launch {
+            delay(250)
+            _state.update { st ->
+                if (st.query != value || suggestGeneration != generation) st
+                else st.copy(suggesting = true)
+            }
+            val found = try {
+                earix.music.suggest(value)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                emptyList()
+            }
+            _state.update { st ->
+                if (st.query != value || suggestGeneration != generation) st
+                else st.copy(suggestions = found, suggesting = false)
+            }
+        }
     }
 
     fun search() {
         val query = _state.value.query
         if (query.isBlank()) return
-        _state.update { it.copy(searching = true, error = null, results = emptyList()) }
-        viewModelScope.launch {
-            runCatching { earix.music.search(query) }
-                .onSuccess { found ->
-                    _state.update {
-                        it.copy(
-                            searching = false,
-                            results = found,
-                            error = if (found.isEmpty()) "No results for \"$query\"" else null,
-                        )
-                    }
+        suggestJob?.cancel()
+        searchJob?.cancel()
+        val generation = ++searchGeneration
+        searchJob = viewModelScope.launch {
+            _state.update { it.copy(searching = true, error = null, results = emptyList(), suggestions = emptyList(), suggesting = false) }
+            val found = try {
+                earix.music.search(query)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                null
+            }
+            if (searchGeneration != generation) return@launch
+            if (found == null) {
+                _state.update { st ->
+                    if (searchGeneration != generation) st
+                    else st.copy(searching = false, error = "Search failed")
                 }
-                .onFailure { err ->
-                    _state.update {
-                        it.copy(searching = false, error = "Search failed: ${err.message}")
-                    }
-                }
+                return@launch
+            }
+            earix.searchHistory.add(query)
+            _state.update { st ->
+                if (searchGeneration != generation) st
+                else st.copy(
+                    searching = false,
+                    results = found,
+                    historyRevision = earix.searchHistory.revision.value,
+                    error = if (found.isEmpty()) "No results for \"$query\"" else null,
+                )
+            }
         }
     }
 
@@ -170,8 +228,12 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
     fun playFromResults(index: Int) {
         val results = _state.value.results
         if (index !in results.indices) return
+        if (results[index] !is SearchResult) return
+        val mediaIndex = results.take(index + 1).count { it is SearchResult } - 1
+        val media = results.filterIsInstance<SearchResult>()
+        if (mediaIndex !in media.indices) return
         playTracks(
-            results.map {
+            media.map {
                 Track(
                     videoId = it.videoId,
                     title = it.title,
@@ -179,8 +241,25 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
                     durationMs = it.durationMs,
                 )
             },
-            index,
+            mediaIndex,
         )
+    }
+
+    fun playSearchResult(item: SearchResult, resultIndex: Int = -1) {
+        val results = _state.value.results
+        val index = if (resultIndex in results.indices) resultIndex else results.indexOfFirst { it === item }
+        if (index !in results.indices || results[index] !is SearchResult) return
+        val mediaIndex = results.take(index + 1).count { it is SearchResult } - 1
+        val media = results.filterIsInstance<SearchResult>()
+        if (mediaIndex !in media.indices) return
+        playTracks(media.map { Track(videoId = it.videoId, title = it.title, artist = it.artist, durationMs = it.durationMs) }, mediaIndex)
+    }
+
+    fun historyEntries(): List<String> = earix.searchHistory.entries()
+
+    fun clearHistory() {
+        earix.searchHistory.clear()
+        _state.update { it.copy(historyRevision = earix.searchHistory.revision.value) }
     }
 
     /** Queue an existing collection (Library, history, favourites), then play [index]. */
