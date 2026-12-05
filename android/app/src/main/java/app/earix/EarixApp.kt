@@ -2,7 +2,9 @@ package app.earix
 
 import android.app.Application
 import app.earix.data.HistoryStore
+import app.earix.data.LibraryStore
 import app.earix.data.LyricsRepository
+import app.earix.data.PlayCountStore
 import app.earix.data.PlaybackStateStore
 import app.earix.data.YtMusicRepository
 import app.earix.extract.AndroidExtractor
@@ -33,6 +35,14 @@ class EarixApp : Application() {
     lateinit var history: HistoryStore
         private set
 
+    /** Lifetime play counts, in their own file so history edits can never reset them. */
+    lateinit var playCounts: PlayCountStore
+        private set
+
+    /** Local favourites and followed artists, separate from listening history. */
+    lateinit var library: LibraryStore
+        private set
+
     /** Saved queue and position for the optional playback-state restore. */
     lateinit var playbackState: PlaybackStateStore
         private set
@@ -51,7 +61,13 @@ class EarixApp : Application() {
         val settingsStore = SharedPreferenceStore(this, SettingsKeys.PREFS)
         settings = SettingsRepository(settingsStore)
         playbackState = PlaybackStateStore(settingsStore)
-        history = HistoryStore(SharedPreferenceStore(this, HistoryStore.PREFS))
+        playCounts = PlayCountStore(SharedPreferenceStore(this, PlayCountStore.PREFS))
+        history =
+            HistoryStore(
+                SharedPreferenceStore(this, HistoryStore.PREFS),
+                playCounts = playCounts,
+            )
+        library = LibraryStore(SharedPreferenceStore(this, LibraryStore.PREFS))
         extractor = AndroidExtractor(PipePipeDownloader(), EarixDownloader())
         extractor.init()
         music = YtMusicRepository()

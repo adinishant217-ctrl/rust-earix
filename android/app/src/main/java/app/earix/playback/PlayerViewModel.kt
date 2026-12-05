@@ -170,7 +170,7 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
     fun playFromResults(index: Int) {
         val results = _state.value.results
         if (index !in results.indices) return
-        val tracks =
+        playTracks(
             results.map {
                 Track(
                     videoId = it.videoId,
@@ -178,7 +178,14 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
                     artist = it.artist,
                     durationMs = it.durationMs,
                 )
-            }
+            },
+            index,
+        )
+    }
+
+    /** Queue an existing collection (Library, history, favourites), then play [index]. */
+    fun playTracks(tracks: List<Track>, index: Int = 0) {
+        if (index !in tracks.indices) return
         viewModelScope.launch {
             val snapshot =
                 withContext(Dispatchers.IO) {

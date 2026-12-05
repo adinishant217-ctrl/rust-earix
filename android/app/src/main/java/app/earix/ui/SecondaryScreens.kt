@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Group
-import androidx.compose.material.icons.rounded.LibraryMusic
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -29,22 +28,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 /**
- * The two remaining placeholder dock destinations. They exist so the dock never
- * invents or breaks a destination; Library and Listen Together are honest empty
- * states until their features are designed. Settings lives in SettingsScreen.kt.
+ * Listen Together is the remaining placeholder dock destination, so the dock
+ * never invents or breaks a destination. Library lives in LibraryScreen.kt and
+ * Settings lives in SettingsScreen.kt.
  */
-
-@Composable
-fun LibraryScreen(contentPadding: PaddingValues, onSearch: () -> Unit) {
-    ScreenScaffold(
-        title = "Library",
-        contentPadding = contentPadding,
-        icon = Icons.Rounded.LibraryMusic,
-        message = "Your playlists, liked songs and downloads will live here.",
-        actionLabel = "Find music",
-        onAction = onSearch,
-    )
-}
 
 @Composable
 fun ListenTogetherScreen(contentPadding: PaddingValues) {
@@ -109,14 +96,5 @@ private fun ScreenScaffold(
             }
         }
         Spacer(Modifier.height(8.dp))
-        if (title == "Library") {
-            Text(
-                text = "Search is one tap away in the dock.",
-                color = EarixMuted.copy(alpha = 0.8f),
-                fontSize = 12.sp,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.fillMaxWidth(),
-            )
-        }
     }
 }

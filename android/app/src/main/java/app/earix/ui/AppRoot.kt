@@ -131,7 +131,14 @@ private fun MainShell(vm: PlayerViewModel, state: UiState) {
                 )
 
             EarixDestination.LIBRARY ->
-                LibraryScreen(screenPadding) { destination = EarixDestination.SEARCH }
+                LibraryScreen(
+                    vm = vm,
+                    state = state,
+                    contentPadding = screenPadding,
+                    // The sheet owns back while it is open; this keeps the Library's
+                    // back handler from stepping the section underneath it.
+                    nowPlayingVisible = showNowPlaying,
+                )
 
             EarixDestination.SEARCH -> SearchScreen(vm = vm, state = state, contentPadding = screenPadding)
 
