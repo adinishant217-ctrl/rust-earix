@@ -3,6 +3,7 @@ package app.earix
 import android.app.Application
 import app.earix.data.HistoryStore
 import app.earix.data.LibraryStore
+import app.earix.data.SearchHistoryStore
 import app.earix.data.LyricsRepository
 import app.earix.data.PlayCountStore
 import app.earix.data.PlaybackStateStore
@@ -43,6 +44,10 @@ class EarixApp : Application() {
     lateinit var library: LibraryStore
         private set
 
+    /** Recent search queries, persisted separately. */
+    lateinit var searchHistory: SearchHistoryStore
+        private set
+
     /** Saved queue and position for the optional playback-state restore. */
     lateinit var playbackState: PlaybackStateStore
         private set
@@ -68,6 +73,7 @@ class EarixApp : Application() {
                 playCounts = playCounts,
             )
         library = LibraryStore(SharedPreferenceStore(this, LibraryStore.PREFS))
+        searchHistory = SearchHistoryStore(SharedPreferenceStore(this, SearchHistoryStore.PREFS))
         extractor = AndroidExtractor(PipePipeDownloader(), EarixDownloader())
         extractor.init()
         music = YtMusicRepository()
