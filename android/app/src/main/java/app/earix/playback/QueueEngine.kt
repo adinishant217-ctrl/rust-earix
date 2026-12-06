@@ -263,8 +263,8 @@ class QueueEngine(
         pre: QueueSnapshot,
         reconcile: ((QueueSnapshot) -> Unit)?,
     ) {
-        if (pre.currentIndex == null) return
-        val rollbackSnapshot = runCatching { backend.playAt(pre.currentIndex) }.getOrNull()
+        val currentIndex = pre.currentIndex ?: return
+        val rollbackSnapshot = runCatching { backend.playAt(currentIndex) }.getOrNull()
         if (rollbackSnapshot != null) {
             reconcile?.invoke(rollbackSnapshot)
             return
