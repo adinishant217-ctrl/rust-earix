@@ -657,6 +657,37 @@ mod tests {
     }
 
     #[test]
+    fn repeat_and_shuffle_survive_a_queue_replacement() {
+        let engine = PlayerEngine::new();
+        let track = |id: &str| Track {
+            video_id: id.into(),
+            title: id.into(),
+            artist: String::new(),
+            duration_ms: None,
+        };
+
+        engine
+            .set_queue(vec![track("dQw4w9WgXcQ"), track("abcdefghijk")], 0)
+            .unwrap();
+        engine.set_repeat("all".into()).unwrap();
+        engine.set_shuffle(true).unwrap();
+
+        let replaced = engine
+            .set_queue(vec![track("dQw4w9WgXcQ"), track("abcdefghijk")], 1)
+            .unwrap();
+        assert_eq!(replaced.repeat, "all");
+        assert!(replaced.shuffle);
+        assert_eq!(replaced.current_video_id.as_deref(), Some("abcdefghijk"));
+
+        let appended = engine.append(vec![track("zzzzzzzzzzz")]).unwrap();
+        assert_eq!(appended.items.len(), 3);
+        assert!(appended.revision > replaced.revision);
+        assert_eq!(appended.repeat, "all");
+        assert!(appended.shuffle);
+        assert_eq!(appended.current_video_id.as_deref(), Some("abcdefghijk"));
+    }
+
+    #[test]
     fn resolve_calls_the_host_exactly_once_and_decorates() {
         let host = Arc::new(FakeHost {
             calls: AtomicU32::new(0),

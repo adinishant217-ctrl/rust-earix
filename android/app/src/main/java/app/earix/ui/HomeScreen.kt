@@ -1,7 +1,7 @@
 package app.earix.ui
 
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.core.tween
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
@@ -38,6 +38,7 @@ import androidx.compose.material.icons.rounded.PlaylistPlay
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -195,7 +196,7 @@ private fun GreetingCard(greeting: String) {
                 }
                 AnimatedContent(
                     targetState = greeting,
-                    transitionSpec = { fadeIn(tween(420)) togetherWith fadeOut(tween(180)) },
+                    transitionSpec = { fadeIn(EarixMotion.tweenSlow()) togetherWith fadeOut(EarixMotion.tweenFast()) },
                     label = "greeting",
                 ) { text ->
                     Text(
@@ -298,6 +299,7 @@ private fun SectionHeader(title: String, onOpen: () -> Unit) {
 
 @Composable
 private fun AddTile(label: String, icon: ImageVector, onClick: () -> Unit) {
+    val interaction = remember { MutableInteractionSource() }
     GlassSurface(
         modifier = Modifier.size(104.dp),
         shape = RoundedCornerShape(24.dp),
@@ -307,7 +309,8 @@ private fun AddTile(label: String, icon: ImageVector, onClick: () -> Unit) {
             Modifier
                 .fillMaxSize()
                 .clip(RoundedCornerShape(24.dp))
-                .clickable(onClick = onClick)
+                .then(pressScaleModifier(interaction))
+                .clickable(interactionSource = interaction, indication = null, onClick = onClick)
                 .padding(12.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center,

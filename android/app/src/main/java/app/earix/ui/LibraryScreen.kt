@@ -5,6 +5,7 @@ import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -162,7 +163,7 @@ fun LibraryScreen(
 
         Crossfade(
             targetState = section,
-            animationSpec = tween(durationMillis = 180),
+            animationSpec = EarixMotion.tweenFast(),
             label = "librarySection",
             modifier = Modifier.fillMaxWidth().weight(1f),
         ) { current ->
@@ -354,13 +355,15 @@ private fun ShortcutCard(
     onClick: () -> Unit,
 ) {
     val shape = RoundedCornerShape(22.dp)
+    val interaction = remember { MutableInteractionSource() }
     GlassSurface(modifier = modifier, shape = shape, glow = 6.dp) {
         Column(
             Modifier
                 .fillMaxWidth()
                 .height(94.dp)
                 .clip(shape)
-                .clickable(onClick = onClick)
+                .then(pressScaleModifier(interaction))
+                .clickable(interactionSource = interaction, indication = null, onClick = onClick)
                 .padding(horizontal = 14.dp, vertical = 13.dp),
             verticalArrangement = Arrangement.SpaceBetween,
         ) {

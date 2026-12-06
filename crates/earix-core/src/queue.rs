@@ -542,6 +542,33 @@ mod tests {
     }
 
     #[test]
+    fn replace_preserves_repeat_and_shuffle() {
+        let mut q = queue(&["aaaaaaaa", "bbbbbbbb"]);
+        q.set_repeat(Repeat::All);
+        q.set_shuffle(true);
+        q.replace(
+            vec![item("cccccccc"), item("dddddddd"), item("eeeeeeee")],
+            2,
+        )
+        .unwrap();
+        assert_eq!(q.repeat(), Repeat::All);
+        assert!(q.shuffle());
+        assert_eq!(q.len(), 3);
+        assert_eq!(q.current().unwrap().video_id.as_str(), "eeeeeeee");
+    }
+
+    #[test]
+    fn append_after_replace_keeps_current_and_appended_items() {
+        let mut q = queue(&["aaaaaaaa"]);
+        q.replace(vec![item("bbbbbbbb"), item("cccccccc")], 1)
+            .unwrap();
+        q.append(vec![item("dddddddd")]).unwrap();
+        assert_eq!(q.len(), 3);
+        assert_eq!(q.current().unwrap().video_id.as_str(), "cccccccc");
+        assert_eq!(q.items()[2].video_id.as_str(), "dddddddd");
+    }
+
+    #[test]
     fn clear_resets_everything() {
         let mut q = queue(&["aaaaaaaa"]);
         q.clear();

@@ -35,6 +35,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 
 /** Dock icon per destination. Five destinations, no more, no fewer. */
@@ -68,15 +69,15 @@ fun EarixDock(
     ) {
         BoxWithConstraints(Modifier.fillMaxSize().padding(horizontal = 8.dp, vertical = 8.dp)) {
             val itemWidth = maxWidth / destinations.size
-            val slide by
+            val slideState =
                 animateFloatAsState(
                     targetValue = selected.ordinal.toFloat(),
-                    animationSpec = spring(dampingRatio = 0.82f, stiffness = Spring.StiffnessMediumLow),
+                    animationSpec = EarixMotion.spatialSpring(),
                     label = "dockIndicator",
                 )
             Box(
                 Modifier
-                    .offset(x = itemWidth * slide)
+                    .offset { IntOffset((itemWidth * slideState.value).roundToPx(), 0) }
                     .width(itemWidth)
                     .fillMaxHeight()
                     .padding(horizontal = 4.dp)
@@ -87,6 +88,7 @@ fun EarixDock(
             Row(Modifier.fillMaxSize()) {
                 destinations.forEach { destination ->
                     val active = destination == selected
+                    val interaction = remember { MutableInteractionSource() }
                     val tint by
                         animateColorAsState(
                             targetValue =
@@ -95,6 +97,7 @@ fun EarixDock(
                                 } else {
                                     EarixAccentBright.copy(alpha = 0.65f)
                                 },
+                            animationSpec = EarixMotion.effectsSpring(),
                             label = "dockTint",
                         )
                     Box(
@@ -102,8 +105,9 @@ fun EarixDock(
                             .weight(1f)
                             .fillMaxHeight()
                             .clip(RoundedCornerShape(25.dp))
+                            .then(pressScaleModifier(interaction))
                             .clickable(
-                                interactionSource = remember { MutableInteractionSource() },
+                                interactionSource = interaction,
                                 indication = null,
                             ) { onSelect(destination) },
                         contentAlignment = Alignment.Center,

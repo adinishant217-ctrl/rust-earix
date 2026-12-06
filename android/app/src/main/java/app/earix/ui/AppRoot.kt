@@ -1,8 +1,10 @@
 package app.earix.ui
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
-import androidx.compose.animation.core.tween
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -76,7 +78,7 @@ fun EarixAppRoot(vm: PlayerViewModel) {
 
     Crossfade(
         targetState = introFinished,
-        animationSpec = tween(500),
+        animationSpec = EarixMotion.tweenIntro(),
         label = "introGate",
     ) { finished ->
         if (finished) {
@@ -118,8 +120,16 @@ private fun MainShell(vm: PlayerViewModel, state: UiState) {
     Box(Modifier.fillMaxSize()) {
         AppBackground()
 
-        when (destination) {
-            EarixDestination.HOME ->
+        AnimatedContent(
+            targetState = destination,
+            transitionSpec = {
+                (EarixMotion.fadeInFast() + EarixMotion.slideInFromStart()) togetherWith
+                    (EarixMotion.fadeOutFast() + EarixMotion.slideOutToEnd())
+            },
+            label = "destination",
+        ) { dest ->
+            when (dest) {
+                EarixDestination.HOME ->
                 HomeScreen(
                     greeting = greeting,
                     contentPadding = screenPadding,
@@ -150,6 +160,7 @@ private fun MainShell(vm: PlayerViewModel, state: UiState) {
                     onImportPlaylist = { tracks -> vm.importPlaylist(tracks) },
                 )
         }
+        }
 
         Column(
             Modifier
@@ -160,13 +171,20 @@ private fun MainShell(vm: PlayerViewModel, state: UiState) {
                 .padding(bottom = 10.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            state.currentTrack?.let { track ->
-                MiniPlayer(
-                    state = state,
-                    track = track,
-                    onOpen = { showNowPlaying = true },
-                    onToggle = { vm.togglePlayPause() },
-                )
+            AnimatedVisibility(
+                visible = state.currentTrack != null,
+                enter = EarixMotion.slideInFromBottom() + EarixMotion.fadeInDefault(),
+                exit = EarixMotion.slideOutToBottom() + EarixMotion.fadeOutFast(),
+                label = "miniPlayer",
+            ) {
+                state.currentTrack?.let { track ->
+                    MiniPlayer(
+                        state = state,
+                        track = track,
+                        onOpen = { showNowPlaying = true },
+                        onToggle = { vm.togglePlayPause() },
+                    )
+                }
             }
             EarixDock(
                 selected = destination,
@@ -179,7 +197,12 @@ private fun MainShell(vm: PlayerViewModel, state: UiState) {
             )
         }
 
-        if (showNowPlaying) {
+        AnimatedVisibility(
+            visible = showNowPlaying,
+            enter = EarixMotion.fadeInSlow() + EarixMotion.slideInFromBottom(),
+            exit = EarixMotion.fadeOutFast() + EarixMotion.slideOutToBottom(),
+            label = "nowPlaying",
+        ) {
             NowPlaying(vm = vm, state = state, onClose = { showNowPlaying = false })
         }
     }

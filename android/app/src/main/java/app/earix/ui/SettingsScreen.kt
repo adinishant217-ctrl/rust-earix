@@ -446,8 +446,8 @@ fun SettingsScreen(
         AnimatedVisibility(
             visible = message != null,
             modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = bottomPadding + 10.dp),
-            enter = fadeIn(),
-            exit = fadeOut(),
+            enter = EarixMotion.fadeInDefault(),
+            exit = EarixMotion.fadeOutFast(),
         ) {
             GlassSurface(shape = RoundedCornerShape(18.dp), glow = 10.dp) {
                 Text(
@@ -936,8 +936,8 @@ private fun EqualizerCard(
 
         AnimatedVisibility(
             visible = settings.equalizerEnabled,
-            enter = fadeIn(tween(220)) + expandVertically(tween(260)),
-            exit = fadeOut(tween(160)) + shrinkVertically(tween(220)),
+            enter = EarixMotion.fadeInDefault() + expandVertically(EarixMotion.tweenMedium()),
+            exit = EarixMotion.fadeOutFast() + shrinkVertically(EarixMotion.tweenDefault()),
         ) {
             Column {
                 Spacer(Modifier.height(14.dp))
