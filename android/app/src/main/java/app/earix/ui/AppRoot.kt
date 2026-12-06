@@ -166,15 +166,16 @@ private fun MainShell(vm: PlayerViewModel, state: UiState) {
         ) { dest ->
             when (dest) {
                 EarixDestination.HOME ->
-                HomeScreen(
-                    greeting = greeting,
-                    contentPadding = screenPadding,
-                    onNotifications = { /* notification centre is not built yet */ },
-                    onAddPlaylist = { destination = EarixDestination.LIBRARY },
-                    onAddArtist = { destination = EarixDestination.LIBRARY },
-                    onOpenPlaylists = { destination = EarixDestination.LIBRARY },
-                    onOpenArtists = { destination = EarixDestination.LIBRARY },
-                )
+    HomeScreen(
+        greeting = greeting,
+        contentPadding = screenPadding,
+        onSearch = { destination = EarixDestination.SEARCH },
+        onNotifications = { /* notification centre is not built yet */ },
+        onAddPlaylist = { destination = EarixDestination.LIBRARY },
+        onAddArtist = { destination = EarixDestination.LIBRARY },
+        onOpenPlaylists = { destination = EarixDestination.LIBRARY },
+        onOpenArtists = { destination = EarixDestination.LIBRARY },
+    )
 
             EarixDestination.LIBRARY ->
                 LibraryScreen(
