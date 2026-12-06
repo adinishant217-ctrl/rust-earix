@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
@@ -613,14 +614,14 @@ private fun LyricsPane(
                     buildAnnotatedString {
                         line.words.forEach { word ->
                             val isActiveWord = wordActive != null && word == line.words[wordActive!!]
-                            withStyle(
+                            pushStyle(
                                 SpanStyle(
                                     color = if (isActiveWord) EarixAccent else EarixMuted,
                                     fontWeight = if (isActiveWord) FontWeight.Bold else FontWeight.Normal,
                                 ),
-                            ) {
-                                append(word.text)
-                            }
+                            )
+                            append(word.text)
+                            pop()
                             append(" ")
                         }
                     }

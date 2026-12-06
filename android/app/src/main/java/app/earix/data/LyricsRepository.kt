@@ -217,4 +217,4 @@ class LyricsRepository(private val localLyricsDir: File?, private val cacheDir: 
     }
 }
 
-fun LyricsTimeline.unsynced(text: String): LyricsTimeline = Companion.unsynced(text)
+fun LyricsTimeline.unsynced(text: String): LyricsTimeline = LyricsTimeline.unsynced(text)
