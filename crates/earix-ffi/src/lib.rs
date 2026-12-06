@@ -466,10 +466,18 @@ pub fn artwork_url(video_id: String) -> String {
 }
 
 #[derive(Debug, Clone, uniffi::Record)]
+pub struct LyricWordDto {
+    pub start_ms: i64,
+    pub end_ms: Option<i64>,
+    pub text: String,
+}
+
+#[derive(Debug, Clone, uniffi::Record)]
 pub struct LyricLineDto {
     pub start_ms: i64,
     pub end_ms: Option<i64>,
     pub text: String,
+    pub words: Vec<LyricWordDto>,
 }
 
 #[derive(Debug, thiserror::Error, uniffi::Error)]
@@ -509,6 +517,16 @@ impl LyricsTimeline {
     }
 
     #[uniffi::constructor]
+    pub fn parse_ttml(
+        text: String,
+        offset_ms: i64,
+        duration_ms: Option<i64>,
+    ) -> Result<Arc<Self>, LyricsFailure> {
+        let inner = earix_lyrics::parse_ttml(&text, offset_ms, duration_ms)?;
+        Ok(Arc::new(Self { inner }))
+    }
+
+    #[uniffi::constructor]
     pub fn unsynced(text: String) -> Arc<Self> {
         Arc::new(Self {
             inner: earix_lyrics::LyricsTimeline::unsynced(&text),
@@ -531,12 +549,25 @@ impl LyricsTimeline {
                 start_ms: l.start_ms,
                 end_ms: l.end_ms,
                 text: l.text.clone(),
+                words: l
+                    .words
+                    .iter()
+                    .map(|w| LyricWordDto {
+                        start_ms: w.start_ms,
+                        end_ms: w.end_ms,
+                        text: w.text.clone(),
+                    })
+                    .collect(),
             })
             .collect()
     }
 
     pub fn active_index(&self, position_ms: i64) -> Option<i32> {
         self.inner.active_index(position_ms).map(|i| i as i32)
+    }
+
+    pub fn active_word_index(&self, position_ms: i64) -> Option<i32> {
+        self.inner.active_word_index(position_ms).map(|i| i as i32)
     }
 
     pub fn line_progress(&self, position_ms: i64) -> Option<f32> {

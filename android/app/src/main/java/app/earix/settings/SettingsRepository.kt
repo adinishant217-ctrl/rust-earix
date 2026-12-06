@@ -90,6 +90,8 @@ class SettingsRepository(private val store: PreferenceStore) {
 
     fun setLyricsProvider(value: LyricsProvider) = update { it.copy(lyricsProvider = value) }
 
+    fun setLyricsOffsetMs(ms: Int) = update { it.copy(lyricsOffsetMs = ms) }
+
     private fun update(transform: (Settings) -> Settings) {
         synchronized(lock) {
             val next = transform(_state.value)
@@ -123,6 +125,7 @@ class SettingsRepository(private val store: PreferenceStore) {
             SettingsKeys.CROSSFADE_ENABLED to settings.crossfadeEnabled.toString(),
             SettingsKeys.CROSSFADE_SECONDS to settings.crossfadeSeconds.toString(),
             SettingsKeys.LYRICS_PROVIDER to settings.lyricsProvider.id,
+            SettingsKeys.LYRICS_OFFSET_MS to settings.lyricsOffsetMs.toString(),
         )
     }
 
@@ -188,6 +191,12 @@ class SettingsRepository(private val store: PreferenceStore) {
                         store.putString(key, LyricsProvider.fromId(value).id)
                         applied++
                     }
+                    SettingsKeys.LYRICS_OFFSET_MS -> {
+                        value.toIntOrNull()?.let {
+                            store.putInt(key, it)
+                            applied++
+                        }
+                    }
                 }
             }
             _state.value = load()
@@ -223,6 +232,7 @@ class SettingsRepository(private val store: PreferenceStore) {
                     store.int(SettingsKeys.CROSSFADE_SECONDS, defaults.crossfadeSeconds),
                 ),
             lyricsProvider = LyricsProvider.fromId(store.string(SettingsKeys.LYRICS_PROVIDER)),
+            lyricsOffsetMs = store.int(SettingsKeys.LYRICS_OFFSET_MS, defaults.lyricsOffsetMs),
         )
         // Storage can be written by an older build (or a restored backup). Kill
         // on exit and keep alive are opposites, so a contradictory pair is
@@ -250,5 +260,6 @@ class SettingsRepository(private val store: PreferenceStore) {
         store.putBoolean(SettingsKeys.CROSSFADE_ENABLED, settings.crossfadeEnabled)
         store.putInt(SettingsKeys.CROSSFADE_SECONDS, settings.crossfadeSeconds)
         store.putString(SettingsKeys.LYRICS_PROVIDER, settings.lyricsProvider.id)
+        store.putInt(SettingsKeys.LYRICS_OFFSET_MS, settings.lyricsOffsetMs)
     }
 }

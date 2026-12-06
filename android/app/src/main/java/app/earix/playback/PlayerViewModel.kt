@@ -44,6 +44,7 @@ data class UiState(
     val isPlaying: Boolean = false,
     val tier: String? = null,
     val lyrics: LyricsTimeline? = null,
+    val lyricsState: String = "idle",
     val error: String? = null,
     val status: String? = null,
 )
@@ -446,10 +447,14 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    private var lyricsJob: Job? = null
     private fun loadLyrics(track: Track) {
-        viewModelScope.launch {
+        lyricsJob?.cancel()
+        val myTrackId = track.videoId
+        lyricsJob = viewModelScope.launch {
+            _state.update { it.copy(lyrics = null, lyricsState = "loading") }
             val provider = earix.settings.snapshot().lyricsProvider
-            val timeline =
+            val result =
                 runCatching {
                     earix.lyrics.load(
                         title = track.title,
@@ -459,7 +464,15 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
                         videoId = track.videoId,
                     )
                 }.getOrNull()
-            _state.update { it.copy(lyrics = timeline) }
+            if (_state.value.currentTrack?.videoId != myTrackId) return@launch
+            val (timeline, state) =
+                when (result) {
+                    is app.earix.data.LyricsLoadResult.Loaded -> result.timeline to "loaded"
+                    app.earix.data.LyricsLoadResult.Empty -> null to "empty"
+                    app.earix.data.LyricsLoadResult.Offline -> null to "offline"
+                    null -> null to "offline"
+                }
+            _state.update { it.copy(lyrics = timeline, lyricsState = state) }
         }
     }
 

@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -47,14 +48,37 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlin.math.abs
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.earix.EarixApp
+import app.earix.R
 import app.earix.playback.PlayerViewModel
 import app.earix.playback.UiState
 import coil.compose.AsyncImage
@@ -273,29 +297,105 @@ private fun NowPlaying(vm: PlayerViewModel, state: UiState, onClose: () -> Unit)
     LaunchedEffect(state.isPlaying) {
         while (true) {
             if (!dragging) position = vm.positionMs()
-            delay(250)
+            delay(if (state.isPlaying) 250 else 500)
         }
     }
 
-    Surface(color = EarixBase, modifier = Modifier.fillMaxSize()) {
-        Column(Modifier.fillMaxSize().padding(20.dp)) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                IconButton(onClick = onClose) {
-                    Icon(Icons.Rounded.Close, contentDescription = "Close", tint = EarixMuted)
-                }
+    val rotation = remember { androidx.compose.animation.core.Animatable(0f) }
+    LaunchedEffect(state.isPlaying) {
+        if (state.isPlaying) {
+            while (true) {
+                rotation.animateTo(
+                    rotation.value + 360f,
+                    animationSpec = tween(12000, easing = LinearEasing),
+                )
+                rotation.snapTo(0f)
             }
-            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+        }
+    }
+
+    val pulse by animateFloatAsState(
+        targetValue = if (state.isPlaying) 1f else 0f,
+        animationSpec = tween(600),
+        label = "pulse",
+    )
+
+    val swipeState = remember { mutableStateOf(0f) }
+    Box(
+        modifier = Modifier.fillMaxSize(),
+    ) {
+        // Background
+        androidx.compose.foundation.Image(
+            painter = androidx.compose.ui.res.painterResource(id = R.drawable.earix_player_background),
+            contentDescription = null,
+            contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+            modifier = Modifier.fillMaxSize(),
+        )
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(Color.Black.copy(alpha = 0.35f)),
+        )
+
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .windowInsetsPadding(WindowInsets.systemBars)
+                .padding(20.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .pointerInput(Unit) {
+                        detectHorizontalDragGestures(
+                            onDragEnd = {
+                                if (swipeState.value > 120) vm.next()
+                                else if (swipeState.value < -120) vm.previous()
+                                swipeState.value = 0f
+                            },
+                            onDragCancel = {
+                                swipeState.value = 0f
+                            },
+                            onHorizontalDrag = { _, dragAmount ->
+                                swipeState.value += dragAmount
+                            },
+                        )
+                    },
+            ) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                        IconButton(onClick = onClose) {
+                            Icon(Icons.Rounded.Close, contentDescription = "Close", tint = EarixMuted)
+                        }
+                    }
+
+                    Spacer(Modifier.height(8.dp))
+
+            // Rotating disc
+            Box(
+                modifier = Modifier
+                    .size(260.dp)
+                    .rotate(rotation.value),
+                contentAlignment = Alignment.Center,
+            ) {
+                Canvas(modifier = Modifier.fillMaxSize()) {
+                    val r = size.minDimension / 2
+                    drawCircle(color = Color(0xFF1A1A22), radius = r)
+                    drawCircle(color = Color(0xFF2A2A35), radius = r * 0.92f, style = androidx.compose.ui.graphics.drawscope.Stroke(width = 2f))
+                    drawCircle(color = Color(0xFF0F0F14), radius = r * 0.35f)
+                }
                 AsyncImage(
                     model = artworkUrl(track.videoId),
                     contentDescription = null,
-                    modifier =
-                        Modifier
-                            .fillMaxWidth(0.7f)
-                            .aspectRatio(1f)
-                            .clip(RoundedCornerShape(20.dp)),
+                    modifier = Modifier
+                        .size(110.dp)
+                        .clip(RoundedCornerShape(55.dp)),
                 )
             }
-            Spacer(Modifier.height(20.dp))
+
+            Spacer(Modifier.height(16.dp))
+
             Text(
                 text = track.title,
                 color = EarixText,
@@ -304,19 +404,44 @@ private fun NowPlaying(vm: PlayerViewModel, state: UiState, onClose: () -> Unit)
                 maxLines = 2,
             )
             Text(track.artist, color = EarixMuted, fontSize = 14.sp)
-            Spacer(Modifier.height(12.dp))
-            Slider(
-                value = position.toFloat().coerceIn(0f, duration.toFloat()),
-                onValueChange = {
-                    dragging = true
-                    position = it.toLong()
-                },
-                onValueChangeFinished = {
-                    dragging = false
-                    vm.seekTo(position)
-                },
-                valueRange = 0f..duration.toFloat(),
+
+            Spacer(Modifier.height(8.dp))
+
+            // Subtle reactive element
+            Box(
+                modifier = Modifier
+                    .size(6.dp)
+                    .offset(y = (pulse * 4).dp)
+                    .background(EarixAccent, shape = RoundedCornerShape(3.dp)),
             )
+
+            Spacer(Modifier.height(12.dp))
+                }
+            }
+
+            // Waveform seek bar
+            WaveformSeekBar(
+                position = position,
+                duration = duration,
+                onSeek = { newPosition ->
+                    vm.seekTo(newPosition)
+                    position = newPosition
+                },
+                onDragStart = { dragging = true },
+                onDragEnd = { dragging = false },
+                modifier = Modifier.fillMaxWidth(),
+            )
+
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Text(formatTime(position), color = EarixMuted, fontSize = 11.sp)
+                Text(formatTime(duration), color = EarixMuted, fontSize = 11.sp)
+            }
+
+            Spacer(Modifier.height(8.dp))
+
             Row(
                 Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.Center,
@@ -337,6 +462,7 @@ private fun NowPlaying(vm: PlayerViewModel, state: UiState, onClose: () -> Unit)
                     Icon(Icons.Rounded.SkipNext, contentDescription = "Next", tint = EarixText)
                 }
             }
+
             state.status?.let {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     CircularProgressIndicator(
@@ -348,25 +474,130 @@ private fun NowPlaying(vm: PlayerViewModel, state: UiState, onClose: () -> Unit)
                     Text(it, color = EarixMuted, fontSize = 12.sp)
                 }
             }
+
             Spacer(Modifier.height(8.dp))
-            LyricsPane(state, position, Modifier.fillMaxWidth().weight(1f))
+
+            LyricsPane(vm, state, position, Modifier.fillMaxWidth().weight(1f))
         }
     }
 }
 
 @Composable
-private fun LyricsPane(state: UiState, position: Long, modifier: Modifier = Modifier) {
+private fun WaveformSeekBar(
+    position: Long,
+    duration: Long,
+    onSeek: (Long) -> Unit,
+    onDragStart: () -> Unit,
+    onDragEnd: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val bars = remember { List(48) { (kotlin.math.sin(it * 0.7) * 0.5 + 0.5).toFloat().coerceIn(0.15f, 1f) } }
+    val progress = (position.toFloat() / duration.toFloat()).coerceIn(0f, 1f)
+    Canvas(
+        modifier = modifier
+            .height(40.dp)
+            .pointerInput(duration) {
+                detectTapGestures { offset ->
+                    onDragStart()
+                    val frac = (offset.x / size.width).coerceIn(0f, 1f)
+                    onSeek((frac * duration).toLong())
+                }
+            }
+            .pointerInput(duration) {
+                detectHorizontalDragGestures(
+                    onDragStart = { onDragStart() },
+                    onDragEnd = { onDragEnd() },
+                    onDragCancel = { onDragEnd() },
+                    onHorizontalDrag = { change, _ ->
+                        change.consume()
+                        val frac = (change.position.x / size.width).coerceIn(0f, 1f)
+                        onSeek((frac * duration).toLong())
+                    },
+                )
+            },
+    ) {
+        val barWidth = size.width / bars.size
+        bars.forEachIndexed { i, amp ->
+            val x = i * barWidth + barWidth * 0.15f
+            val h = amp * size.height * 0.9f
+            val y = (size.height - h) / 2
+            val color = if (i.toFloat() / bars.size <= progress) Color(0xFFA78BFA) else Color(0xFF3A3A4A)
+            drawRoundRect(
+                color = color,
+                topLeft = Offset(x, y),
+                size = Size(barWidth * 0.7f, h),
+                cornerRadius = androidx.compose.ui.geometry.CornerRadius(2f, 2f),
+            )
+        }
+    }
+}
+
+private fun formatTime(ms: Long): String {
+    val totalSeconds = (ms / 1000).toInt()
+    val minutes = totalSeconds / 60
+    val seconds = totalSeconds % 60
+    return "%d:%02d".format(minutes, seconds)
+}
+
+@Composable
+private fun LyricsPane(
+    vm: PlayerViewModel,
+    state: UiState,
+    position: Long,
+    modifier: Modifier = Modifier,
+) {
+    val context = LocalContext.current
+    val app = context.applicationContext as EarixApp
+    val settings by app.settings.state.collectAsStateWithLifecycle()
+    val offsetMs = settings.lyricsOffsetMs
+
+    when (state.lyricsState) {
+        "loading" -> {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                CircularProgressIndicator(Modifier.size(16.dp), color = EarixAccent, strokeWidth = 2.dp)
+                Spacer(Modifier.width(8.dp))
+                Text("Loading lyrics…", color = EarixMuted, fontSize = 13.sp)
+            }
+            return
+        }
+        "empty" -> {
+            Text("No lyrics found for this track.", color = EarixMuted, fontSize = 13.sp)
+            return
+        }
+        "offline" -> {
+            Text("Lyrics unavailable offline.", color = EarixMuted, fontSize = 13.sp)
+            return
+        }
+    }
+
     val timeline = state.lyrics
     if (timeline == null) {
         Text("No synced lyrics found for this track.", color = EarixMuted, fontSize = 13.sp)
         return
     }
     val lines: List<LyricLineDto> = remember(timeline) { timeline.lines() }
-    val active = timeline.activeIndex(position)
+    val isSynced = timeline.isSynced()
+
+    var lyricPosition by remember { mutableStateOf(vm.positionMs()) }
+    // Keep the active lyric in sync with a paused seek (slider / external seek).
+    LaunchedEffect(position, state.isPlaying) {
+        if (!state.isPlaying) lyricPosition = position
+    }
+    // Poll Media3 position only while playback is active.
+    LaunchedEffect(state.isPlaying, timeline) {
+        if (!state.isPlaying) return@LaunchedEffect
+        while (state.isPlaying) {
+            lyricPosition = vm.positionMs()
+            delay(50)
+        }
+    }
+    val adjusted = lyricPosition - offsetMs
+    val active = if (isSynced) timeline.activeIndex(adjusted) else null
     val listState = rememberLazyListState()
+    val isScrolling = listState.isScrollInProgress
 
     LaunchedEffect(active) {
-        if (active != null && active >= 0) {
+        if (active != null && active >= 0 && !isScrolling) {
             listState.animateScrollToItem(active)
         }
     }
@@ -374,12 +605,42 @@ private fun LyricsPane(state: UiState, position: Long, modifier: Modifier = Modi
     LazyColumn(state = listState, modifier = modifier) {
         itemsIndexed(lines) { index, line ->
             val isActive = active == index
+            val wordActive = if (isActive && line.words.isNotEmpty()) {
+                timeline.activeWordIndex(adjusted)
+            } else null
+            val displayText =
+                if (line.words.isNotEmpty()) {
+                    buildAnnotatedString {
+                        line.words.forEach { word ->
+                            val isActiveWord = wordActive != null && word == line.words[wordActive!!]
+                            withStyle(
+                                SpanStyle(
+                                    color = if (isActiveWord) EarixAccent else EarixMuted,
+                                    fontWeight = if (isActiveWord) FontWeight.Bold else FontWeight.Normal,
+                                ),
+                            ) {
+                                append(word.text)
+                            }
+                            append(" ")
+                        }
+                    }
+                } else {
+                    AnnotatedString(line.text)
+                }
             Text(
-                text = line.text,
-                color = if (isActive) EarixAccent else EarixMuted,
+                text = displayText,
+                color = if (isActive && line.words.isEmpty()) EarixAccent else EarixMuted,
                 fontSize = if (isActive) 18.sp else 15.sp,
-                fontWeight = if (isActive) FontWeight.Bold else FontWeight.Normal,
-                modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp),
+                fontWeight = if (isActive && line.words.isEmpty()) FontWeight.Bold else FontWeight.Normal,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = 6.dp)
+                    .clickable(enabled = isSynced && line.startMs >= 0) {
+                        // lyric timestamp -> playback position:
+                        // playback = lyricStart + userOffset - fileOffset
+                        val seekTarget = line.startMs + offsetMs - timeline.offsetMs()
+                        vm.seekTo(seekTarget.coerceAtLeast(0L))
+                    },
             )
         }
     }

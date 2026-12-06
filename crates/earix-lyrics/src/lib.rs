@@ -9,4 +9,4 @@
 
 pub mod lrc;
 
-pub use lrc::{parse_lrc, LyricLine, LyricsError, LyricsTimeline};
+pub use lrc::{parse_lrc, parse_ttml, LyricLine, LyricWord, LyricsError, LyricsTimeline};

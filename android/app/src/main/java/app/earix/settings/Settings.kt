@@ -26,6 +26,7 @@ data class Settings(
     val crossfadeEnabled: Boolean = false,
     val crossfadeSeconds: Int = SettingsKeys.DEFAULT_CROSSFADE_SECONDS,
     val lyricsProvider: LyricsProvider = LyricsProvider.LRCLIB,
+    val lyricsOffsetMs: Int = 0,
 )
 
 /** App language. The tag is the BCP-47 primary subtag Android's locale APIs take. */
@@ -105,6 +106,7 @@ object SettingsKeys {
     const val CROSSFADE_ENABLED = "crossfade_enabled"
     const val CROSSFADE_SECONDS = "crossfade_seconds"
     const val LYRICS_PROVIDER = "lyrics_provider"
+    const val LYRICS_OFFSET_MS = "lyrics_offset_ms"
 
     const val MIN_CROSSFADE_SECONDS: Int = 2
     const val MAX_CROSSFADE_SECONDS: Int = 12
@@ -132,6 +134,7 @@ object SettingsKeys {
             CROSSFADE_ENABLED,
             CROSSFADE_SECONDS,
             LYRICS_PROVIDER,
+            LYRICS_OFFSET_MS,
         )
 }
 

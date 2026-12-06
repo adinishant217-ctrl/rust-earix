@@ -373,6 +373,16 @@ fun SettingsScreen(
                         subtitle = stringResource(R.string.settings_lyrics_provider_desc),
                         onClick = { dialog = SettingsDialog.LYRICS_PROVIDER },
                     )
+                    SettingsDivider()
+                    Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp)) {
+                        Text("Lyrics Offset", color = EarixText, fontSize = 14.sp)
+                        Text("${settings.lyricsOffsetMs} ms", color = EarixMuted, fontSize = 12.sp)
+                        Slider(
+                            value = settings.lyricsOffsetMs.toFloat(),
+                            onValueChange = { app.settings.setLyricsOffsetMs(it.toInt()) },
+                            valueRange = -5000f..5000f,
+                        )
+                    }
                 }
             }
 
