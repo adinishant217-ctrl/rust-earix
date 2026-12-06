@@ -30,8 +30,14 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Favorite
+import androidx.compose.material.icons.rounded.FavoriteBorder
+import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.QueueMusic
+import androidx.compose.material.icons.rounded.Repeat
+import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material.icons.rounded.SkipPrevious
 import androidx.compose.material3.CircularProgressIndicator
@@ -58,14 +64,17 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -80,6 +89,7 @@ import kotlin.math.abs
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.earix.EarixApp
 import app.earix.R
+import app.earix.data.LibraryTrack
 import app.earix.playback.PlayerViewModel
 import app.earix.playback.UiState
 import coil.compose.AsyncImage
@@ -291,6 +301,9 @@ private fun MiniPlayer(
 @Composable
 private fun NowPlaying(vm: PlayerViewModel, state: UiState, onClose: () -> Unit) {
     val track = state.currentTrack ?: return
+    val context = LocalContext.current
+    val app = context.applicationContext as EarixApp
+
     var position by remember { mutableStateOf(vm.positionMs()) }
     var dragging by remember { mutableStateOf(false) }
     val duration = vm.durationMs().coerceAtLeast(1L)
@@ -302,30 +315,32 @@ private fun NowPlaying(vm: PlayerViewModel, state: UiState, onClose: () -> Unit)
         }
     }
 
+    // Vinyl rotation: driven by real playback state, resumes from current angle.
     val rotation = remember { androidx.compose.animation.core.Animatable(0f) }
     LaunchedEffect(state.isPlaying) {
         if (state.isPlaying) {
             while (true) {
                 rotation.animateTo(
-                    rotation.value + 360f,
-                    animationSpec = tween(12000, easing = LinearEasing),
+                    targetValue = rotation.value + 360f,
+                    animationSpec = tween(8000, easing = LinearEasing),
                 )
                 rotation.snapTo(0f)
             }
         }
     }
 
-    val pulse by animateFloatAsState(
-        targetValue = if (state.isPlaying) 1f else 0f,
-        animationSpec = tween(600),
-        label = "pulse",
-    )
+    // Favourite state backed by the existing LibraryStore.
+    var isFavourite by remember(track.videoId) { mutableStateOf(app.library.isFavorite(track.videoId)) }
+
+    var showQueue by remember { mutableStateOf(false) }
+
+    val shuffleOn = state.queue?.shuffle ?: false
+    val repeatMode = state.queue?.repeat ?: "off"
 
     val swipeState = remember { mutableStateOf(0f) }
-    Box(
-        modifier = Modifier.fillMaxSize(),
-    ) {
-        // Background
+
+    Box(Modifier.fillMaxSize()) {
+        // Background (unchanged asset)
         androidx.compose.foundation.Image(
             painter = androidx.compose.ui.res.painterResource(id = R.drawable.earix_player_background),
             contentDescription = null,
@@ -342,12 +357,34 @@ private fun NowPlaying(vm: PlayerViewModel, state: UiState, onClose: () -> Unit)
             modifier = Modifier
                 .fillMaxSize()
                 .windowInsetsPadding(WindowInsets.systemBars)
-                .padding(20.dp),
+                .padding(horizontal = 20.dp, vertical = 12.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
+            // ---- Header ----
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                GlassCircleButton(
+                    icon = Icons.Rounded.KeyboardArrowDown,
+                    contentDescription = "Collapse player",
+                    onClick = onClose,
+                    diameter = 42.dp,
+                )
+                // Three-dot options menu omitted: no existing player options menu
+                // exists in this codebase. Adding a non-functional button would
+                // violate the no-fake-controls rule. (See final report.)
+                Spacer(Modifier.size(42.dp))
+            }
+
+            Spacer(Modifier.height(8.dp))
+
+            // ---- Album artwork + vinyl (swipe scoped to this top section) ----
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .weight(1.15f)
                     .pointerInput(Unit) {
                         detectHorizontalDragGestures(
                             onDragEnd = {
@@ -355,73 +392,125 @@ private fun NowPlaying(vm: PlayerViewModel, state: UiState, onClose: () -> Unit)
                                 else if (swipeState.value < -120) vm.previous()
                                 swipeState.value = 0f
                             },
-                            onDragCancel = {
-                                swipeState.value = 0f
-                            },
-                            onHorizontalDrag = { _, dragAmount ->
-                                swipeState.value += dragAmount
-                            },
+                            onDragCancel = { swipeState.value = 0f },
+                            onHorizontalDrag = { _, dragAmount -> swipeState.value += dragAmount },
                         )
                     },
-            ) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                        IconButton(onClick = onClose) {
-                            Icon(Icons.Rounded.Close, contentDescription = "Close", tint = EarixMuted)
-                        }
-                    }
-
-                    Spacer(Modifier.height(8.dp))
-
-            // Rotating disc
-            Box(
-                modifier = Modifier
-                    .size(260.dp)
-                    .rotate(rotation.value),
                 contentAlignment = Alignment.Center,
             ) {
-                Canvas(modifier = Modifier.fillMaxSize()) {
-                    val r = size.minDimension / 2
-                    drawCircle(color = Color(0xFF1A1A22), radius = r)
-                    drawCircle(color = Color(0xFF2A2A35), radius = r * 0.92f, style = androidx.compose.ui.graphics.drawscope.Stroke(width = 2f))
-                    drawCircle(color = Color(0xFF0F0F14), radius = r * 0.35f)
-                }
-                AsyncImage(
-                    model = artworkUrl(track.videoId),
-                    contentDescription = null,
+                // Vinyl disc (rotates) behind the right edge of the artwork.
+                Box(
                     modifier = Modifier
-                        .size(110.dp)
-                        .clip(RoundedCornerShape(55.dp)),
-                )
+                        .size(290.dp)
+                        .offset(x = 78.dp)
+                        .rotate(rotation.value),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Canvas(Modifier.fillMaxSize()) {
+                        val r = size.minDimension / 2f
+                        // Outer rim
+                        drawCircle(color = Color(0xFF0A0A12), radius = r)
+                        drawCircle(
+                            color = Color(0xFF1E1E2A),
+                            radius = r,
+                            style = Stroke(width = 2f),
+                        )
+                        // Grooves
+                        for (i in 1..11) {
+                            val gr = r * (0.32f + i * 0.055f)
+                            if (gr < r * 0.98f) {
+                                drawCircle(
+                                    color = Color(0xFF16161F),
+                                    radius = gr,
+                                    style = Stroke(width = 1f),
+                                )
+                            }
+                        }
+                        // Center label
+                        drawCircle(color = Color(0xFF2A2438), radius = r * 0.24f)
+                        drawCircle(color = Color(0xFF7C5CE0), radius = r * 0.10f)
+                        // Asymmetric radial tick so rotation is visible
+                        drawLine(
+                            color = Color(0xFFC4B5FD),
+                            start = Offset(size.width / 2f, size.height / 2f - r * 0.18f),
+                            end = Offset(size.width / 2f, size.height / 2f - r * 0.86f),
+                            strokeWidth = 2.5f,
+                        )
+                    }
+                }
+
+                // Static square artwork on top.
+                Box(
+                    modifier = Modifier
+                        .size(230.dp)
+                        .shadow(elevation = 18.dp, shape = RoundedCornerShape(22.dp), ambientColor = EarixAccent.copy(alpha = 0.35f), spotColor = EarixAccent.copy(alpha = 0.25f))
+                        .clip(RoundedCornerShape(22.dp))
+                        .background(Color(0xFF1A1A22))
+                        .border(1.5.dp, EarixAccent.copy(alpha = 0.7f), RoundedCornerShape(22.dp)),
+                ) {
+                    AsyncImage(
+                        model = artworkUrl(track.videoId),
+                        contentDescription = "Album artwork",
+                        placeholder = androidx.compose.ui.graphics.painter.ColorPainter(Color(0xFF1A1A22)),
+                        error = androidx.compose.ui.graphics.painter.ColorPainter(Color(0xFF1A1A22)),
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                }
             }
-
-            Spacer(Modifier.height(16.dp))
-
-            Text(
-                text = track.title,
-                color = EarixText,
-                fontSize = 20.sp,
-                fontWeight = FontWeight.Bold,
-                maxLines = 2,
-            )
-            Text(track.artist, color = EarixMuted, fontSize = 14.sp)
-
-            Spacer(Modifier.height(8.dp))
-
-            // Subtle reactive element
-            Box(
-                modifier = Modifier
-                    .size(6.dp)
-                    .offset(y = (pulse * 4).dp)
-                    .background(EarixAccent, shape = RoundedCornerShape(3.dp)),
-            )
 
             Spacer(Modifier.height(12.dp))
+
+            // ---- Song info + actions ----
+            Row(
+                Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        text = track.title,
+                        color = EarixText,
+                        fontSize = 22.sp,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Text(
+                        text = track.artist,
+                        color = EarixMuted,
+                        fontSize = 14.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                Spacer(Modifier.width(12.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    // Favourite (functional, via LibraryStore)
+                    GlassCircleButton(
+                        icon = if (isFavourite) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
+                        contentDescription = if (isFavourite) "Remove from favourites" else "Add to favourites",
+                        onClick = {
+                            val newState = app.library.toggleFavorite(
+                                LibraryTrack(videoId = track.videoId, title = track.title, artist = track.artist),
+                            )
+                            isFavourite = newState
+                        },
+                        diameter = 42.dp,
+                    )
+                    // Queue (opens the lightweight queue sheet)
+                    GlassCircleButton(
+                        icon = Icons.Rounded.QueueMusic,
+                        contentDescription = "Show queue",
+                        onClick = { showQueue = true },
+                        diameter = 42.dp,
+                    )
                 }
             }
 
-            // Waveform seek bar
-            WaveformSeekBar(
+            Spacer(Modifier.height(10.dp))
+
+            // ---- Progress bar + timestamps ----
+            GlassProgressBar(
                 position = position,
                 duration = duration,
                 onSeek = { newPosition ->
@@ -432,35 +521,86 @@ private fun NowPlaying(vm: PlayerViewModel, state: UiState, onClose: () -> Unit)
                 onDragEnd = { dragging = false },
                 modifier = Modifier.fillMaxWidth(),
             )
-
             Row(
-                Modifier.fillMaxWidth(),
+                Modifier.fillMaxWidth().padding(top = 6.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
                 Text(formatTime(position), color = EarixMuted, fontSize = 11.sp)
                 Text(formatTime(duration), color = EarixMuted, fontSize = 11.sp)
             }
 
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(10.dp))
 
+            // ---- Playback controls ----
             Row(
                 Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.Center,
+                horizontalArrangement = Arrangement.SpaceEvenly,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                IconButton(onClick = { vm.previous() }) {
-                    Icon(Icons.Rounded.SkipPrevious, contentDescription = "Previous", tint = EarixText)
-                }
-                IconButton(onClick = { vm.togglePlayPause() }) {
+                // Shuffle
+                IconButton(onClick = { vm.setShuffle(!shuffleOn) }) {
                     Icon(
-                        imageVector = if (state.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
-                        contentDescription = "Play or pause",
-                        tint = EarixAccent,
-                        modifier = Modifier.size(48.dp),
+                        imageVector = Icons.Rounded.Shuffle,
+                        contentDescription = "Shuffle",
+                        tint = if (shuffleOn) EarixAccentBright else EarixMuted,
+                        modifier = Modifier.size(24.dp),
                     )
                 }
+                // Previous
+                IconButton(onClick = { vm.previous() }) {
+                    Icon(Icons.Rounded.SkipPrevious, contentDescription = "Previous", tint = EarixText, modifier = Modifier.size(30.dp))
+                }
+                // Play/Pause (dominant)
+                GlassSurface(
+                    modifier = Modifier.size(72.dp),
+                    shape = RoundedCornerShape(36.dp),
+                    glow = 22.dp,
+                ) {
+                    Box(
+                        Modifier
+                            .size(72.dp)
+                            .clip(RoundedCornerShape(36.dp))
+                            .clickable { vm.togglePlayPause() },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            imageVector = if (state.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                            contentDescription = if (state.isPlaying) "Pause" else "Play",
+                            tint = EarixAccentBright,
+                            modifier = Modifier.size(34.dp),
+                        )
+                    }
+                }
+                // Next
                 IconButton(onClick = { vm.next() }) {
-                    Icon(Icons.Rounded.SkipNext, contentDescription = "Next", tint = EarixText)
+                    Icon(Icons.Rounded.SkipNext, contentDescription = "Next", tint = EarixText, modifier = Modifier.size(30.dp))
+                }
+                // Repeat
+                Box {
+                    IconButton(onClick = {
+                        val next = when (repeatMode) {
+                            "off" -> "all"
+                            "all" -> "one"
+                            else -> "off"
+                        }
+                        vm.setRepeat(next)
+                    }) {
+                        Icon(
+                            imageVector = Icons.Rounded.Repeat,
+                            contentDescription = "Repeat",
+                            tint = if (repeatMode == "off") EarixMuted else EarixAccentBright,
+                            modifier = Modifier.size(24.dp),
+                        )
+                    }
+                    if (repeatMode == "one") {
+                        Text(
+                            text = "1",
+                            color = EarixAccentBright,
+                            fontSize = 9.sp,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.align(Alignment.BottomEnd).offset(x = (-6).dp, y = (-4).dp),
+                        )
+                    }
                 }
             }
 
@@ -478,13 +618,155 @@ private fun NowPlaying(vm: PlayerViewModel, state: UiState, onClose: () -> Unit)
 
             Spacer(Modifier.height(8.dp))
 
-            LyricsPane(vm, state, position, Modifier.fillMaxWidth().weight(1f))
+            // ---- Lyrics panel (glass) ----
+            GlassSurface(
+                modifier = Modifier.fillMaxWidth().weight(1f),
+                shape = RoundedCornerShape(24.dp),
+                glow = 14.dp,
+            ) {
+                Column(
+                    Modifier
+                        .fillMaxSize()
+                        .clip(RoundedCornerShape(24.dp))
+                        .padding(14.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    VisualizerBars(isPlaying = state.isPlaying)
+                    Spacer(Modifier.height(6.dp))
+                    LyricsPane(vm, state, position, Modifier.fillMaxWidth().weight(1f))
+                }
+            }
+        }
+
+        // ---- Queue bottom sheet (overlay) ----
+        if (showQueue) {
+            QueueSheet(
+                state = state,
+                onDismiss = { showQueue = false },
+                onPlayAt = { index, revision ->
+                    vm.playAt(index, revision)
+                    showQueue = false
+                },
+            )
         }
     }
 }
 
 @Composable
-private fun WaveformSeekBar(
+private fun QueueSheet(
+    state: UiState,
+    onDismiss: () -> Unit,
+    onPlayAt: (Int, Long) -> Unit,
+) {
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Color.Black.copy(alpha = 0.45f))
+            .pointerInput(Unit) { detectTapGestures(onTap = { onDismiss() }) },
+        contentAlignment = Alignment.BottomCenter,
+    ) {
+        GlassSurface(
+            modifier = Modifier
+                .fillMaxWidth()
+                .fillMaxHeight(0.62f),
+            shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp, bottomStart = 0.dp, bottomEnd = 0.dp),
+            glow = 20.dp,
+        ) {
+            Column(
+                Modifier
+                    .fillMaxSize()
+                    .clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp))
+                    .pointerInput(Unit) { detectTapGestures { } }
+                    .padding(16.dp),
+            ) {
+                // Handle
+                Box(
+                    Modifier
+                        .width(40.dp)
+                        .height(4.dp)
+                        .clip(RoundedCornerShape(2.dp))
+                        .background(EarixMuted.copy(alpha = 0.5f))
+                        .align(Alignment.CenterHorizontally),
+                )
+                Spacer(Modifier.height(10.dp))
+                Row(
+                    Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text("Queue", color = EarixText, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        if (state.queue?.shuffle == true) {
+                            Text("Shuffle", color = EarixAccentBright, fontSize = 11.sp)
+                        }
+                        Text(
+                            text = (state.queue?.repeat ?: "off").replaceFirstChar { it.uppercase() },
+                            color = if ((state.queue?.repeat ?: "off") == "off") EarixMuted else EarixAccentBright,
+                            fontSize = 11.sp,
+                        )
+                        IconButton(onClick = onDismiss) {
+                            Icon(Icons.Rounded.Close, contentDescription = "Close queue", tint = EarixMuted)
+                        }
+                    }
+                }
+                Spacer(Modifier.height(8.dp))
+                val items = state.queue?.items ?: emptyList()
+                val currentIndex = state.queue?.currentIndex
+                val currentVideoId = state.queue?.currentVideoId
+                val listState = rememberLazyListState()
+                if (items.isEmpty()) {
+                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        Text("Queue is empty.", color = EarixMuted, fontSize = 13.sp)
+                    }
+                } else {
+                    LazyColumn(state = listState, modifier = Modifier.fillMaxSize()) {
+                        itemsIndexed(items) { index, track ->
+                            val isCurrent =
+                                (currentIndex != null && currentIndex == index) ||
+                                    (currentVideoId != null && currentVideoId == track.videoId)
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable {
+                                        val revision = state.queue?.revision ?: 0L
+                                        onPlayAt(index, revision)
+                                    }
+                                    .padding(vertical = 8.dp, horizontal = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Column(Modifier.weight(1f)) {
+                                    Text(
+                                        text = track.title,
+                                        color = if (isCurrent) EarixAccentBright else EarixText,
+                                        fontSize = 14.sp,
+                                        fontWeight = if (isCurrent) FontWeight.Bold else FontWeight.Normal,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                    Text(
+                                        text = track.artist,
+                                        color = EarixMuted,
+                                        fontSize = 11.sp,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                }
+                                Text(
+                                    text = formatTime(track.durationMs),
+                                    color = EarixMuted,
+                                    fontSize = 11.sp,
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun GlassProgressBar(
     position: Long,
     duration: Long,
     onSeek: (Long) -> Unit,
@@ -492,16 +774,16 @@ private fun WaveformSeekBar(
     onDragEnd: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val bars = remember { List(48) { (kotlin.math.sin(it * 0.7) * 0.5 + 0.5).toFloat().coerceIn(0.15f, 1f) } }
     val progress = (position.toFloat() / duration.toFloat()).coerceIn(0f, 1f)
     Canvas(
         modifier = modifier
-            .height(40.dp)
+            .height(28.dp)
             .pointerInput(duration) {
                 detectTapGestures { offset ->
                     onDragStart()
                     val frac = (offset.x / size.width).coerceIn(0f, 1f)
                     onSeek((frac * duration).toLong())
+                    onDragEnd()
                 }
             }
             .pointerInput(duration) {
@@ -517,27 +799,90 @@ private fun WaveformSeekBar(
                 )
             },
     ) {
-        val barWidth = size.width / bars.size
-        bars.forEachIndexed { i, amp ->
-            val x = i * barWidth + barWidth * 0.15f
-            val h = amp * size.height * 0.9f
-            val y = (size.height - h) / 2
-            val color = if (i.toFloat() / bars.size <= progress) Color(0xFFA78BFA) else Color(0xFF3A3A4A)
+        val trackH = 6.dp.toPx()
+        val y = (size.height - trackH) / 2f
+        val r = trackH / 2f
+        // remaining track
+        drawRoundRect(
+            color = Color(0x33A78BFA),
+            topLeft = Offset(0f, y),
+            size = Size(size.width, trackH),
+            cornerRadius = androidx.compose.ui.geometry.CornerRadius(r, r),
+        )
+        // completed track
+        val completedW = size.width * progress
+        drawRoundRect(
+            color = Color(0xFFA78BFA),
+            topLeft = Offset(0f, y),
+            size = Size(completedW, trackH),
+            cornerRadius = androidx.compose.ui.geometry.CornerRadius(r, r),
+        )
+        // glowing thumb
+        val thumbX = completedW.coerceIn(r, size.width - r)
+        val thumbY = size.height / 2f
+        drawCircle(color = Color(0x55C4B5FD), radius = r * 3.2f, center = Offset(thumbX, thumbY))
+        drawCircle(color = Color(0xFFC4B5FD), radius = r * 1.9f, center = Offset(thumbX, thumbY))
+        drawCircle(color = Color(0xFFFFFFFF), radius = r * 0.9f, center = Offset(thumbX, thumbY))
+    }
+}
+
+@Composable
+private fun VisualizerBars(isPlaying: Boolean) {
+    val transition = rememberInfiniteTransition(label = "viz")
+    val a by transition.animateFloat(
+        initialValue = 0.35f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(tween(520, easing = LinearEasing), RepeatMode.Reverse),
+        label = "a",
+    )
+    val b by transition.animateFloat(
+        initialValue = 0.55f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(tween(680, easing = LinearEasing), RepeatMode.Reverse),
+        label = "b",
+    )
+    val c by transition.animateFloat(
+        initialValue = 0.25f,
+        targetValue = 0.9f,
+        animationSpec = infiniteRepeatable(tween(460, easing = LinearEasing), RepeatMode.Reverse),
+        label = "c",
+    )
+    val h1 = if (isPlaying) a else 0.35f
+    val h2 = if (isPlaying) b else 0.55f
+    val h3 = if (isPlaying) c else 0.25f
+    Row(
+        verticalAlignment = Alignment.Bottom,
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        modifier = Modifier.height(22.dp),
+    ) {
+        Canvas(Modifier.width(4.dp).fillMaxHeight()) {
+            val hh = size.height * h1
             drawRoundRect(
-                color = color,
-                topLeft = Offset(x, y),
-                size = Size(barWidth * 0.7f, h),
+                color = Color(0xFFC4B5FD),
+                topLeft = Offset(0f, size.height - hh),
+                size = Size(size.width, hh),
+                cornerRadius = androidx.compose.ui.geometry.CornerRadius(2f, 2f),
+            )
+        }
+        Canvas(Modifier.width(4.dp).fillMaxHeight()) {
+            val hh = size.height * h2
+            drawRoundRect(
+                color = Color(0xFFA78BFA),
+                topLeft = Offset(0f, size.height - hh),
+                size = Size(size.width, hh),
+                cornerRadius = androidx.compose.ui.geometry.CornerRadius(2f, 2f),
+            )
+        }
+        Canvas(Modifier.width(4.dp).fillMaxHeight()) {
+            val hh = size.height * h3
+            drawRoundRect(
+                color = Color(0xFFC4B5FD),
+                topLeft = Offset(0f, size.height - hh),
+                size = Size(size.width, hh),
                 cornerRadius = androidx.compose.ui.geometry.CornerRadius(2f, 2f),
             )
         }
     }
-}
-
-private fun formatTime(ms: Long): String {
-    val totalSeconds = (ms / 1000).toInt()
-    val minutes = totalSeconds / 60
-    val seconds = totalSeconds % 60
-    return "%d:%02d".format(minutes, seconds)
 }
 
 @Composable
@@ -630,7 +975,7 @@ private fun LyricsPane(
                 }
             Text(
                 text = displayText,
-                color = if (isActive && line.words.isEmpty()) EarixAccent else EarixMuted,
+                color = if (isActive && line.words.isEmpty()) EarixAccent else if (isActive) EarixAccentBright else EarixMuted,
                 fontSize = if (isActive) 18.sp else 15.sp,
                 fontWeight = if (isActive && line.words.isEmpty()) FontWeight.Bold else FontWeight.Normal,
                 modifier = Modifier
@@ -645,4 +990,11 @@ private fun LyricsPane(
             )
         }
     }
+}
+
+private fun formatTime(ms: Long): String {
+    val totalSeconds = (ms / 1000).toInt()
+    val minutes = totalSeconds / 60
+    val seconds = totalSeconds % 60
+    return "%d:%02d".format(minutes, seconds)
 }

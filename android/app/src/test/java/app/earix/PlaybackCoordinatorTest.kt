@@ -268,6 +268,108 @@ class PlaybackCoordinatorTest {
         }
 
     @Test
+    fun `runIfCurrent executes the block when the token is current`() =
+        runBlocking {
+            val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+            try {
+                val coordinator =
+                    PlaybackCoordinator(
+                        scope = scope,
+                        resolve = { selection -> PreparedPlayback(selection.track.videoId, "tier") },
+                        apply = { _, prepared, _ -> true },
+                    )
+                val token = coordinator.newSelectionToken()
+                var ran = false
+                assertTrue(coordinator.runIfCurrent(token) { ran = true })
+                assertTrue(ran)
+            } finally {
+                scope.cancel()
+            }
+        }
+
+    @Test
+    fun `runIfCurrent rejects a stale token without running the block`() =
+        runBlocking {
+            val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+            try {
+                val coordinator =
+                    PlaybackCoordinator(
+                        scope = scope,
+                        resolve = { selection -> PreparedPlayback(selection.track.videoId, "tier") },
+                        apply = { _, prepared, _ -> true },
+                    )
+                val stale = coordinator.newSelectionToken()
+                coordinator.newSelectionToken()
+                var ran = false
+                assertFalse(coordinator.runIfCurrent(stale) { ran = true })
+                assertFalse(ran)
+            } finally {
+                scope.cancel()
+            }
+        }
+
+    @Test
+    fun `runIfCurrent lets a current callback finish before recording a newer token`() =
+        runBlocking {
+            val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+            try {
+                val coordinator =
+                    PlaybackCoordinator(
+                        scope = scope,
+                        resolve = { selection -> PreparedPlayback(selection.track.videoId, "tier") },
+                        apply = { _, prepared, _ -> true },
+                    )
+                val token = coordinator.newSelectionToken()
+
+                val entered = java.util.concurrent.CountDownLatch(1)
+                val release = java.util.concurrent.CountDownLatch(1)
+                val workerADone = java.util.concurrent.CountDownLatch(1)
+                var callbackCompleted = false
+                val workerA = Thread {
+                    coordinator.runIfCurrent(token) {
+                        entered.countDown()
+                        release.await(5, java.util.concurrent.TimeUnit.SECONDS)
+                        callbackCompleted = true
+                    }
+                    workerADone.countDown()
+                }
+                workerA.start()
+                assertTrue("worker A must enter runIfCurrent", entered.await(5, java.util.concurrent.TimeUnit.SECONDS))
+
+                val workerBCompleted = java.util.concurrent.CountDownLatch(1)
+                val newTokenHolder = java.util.concurrent.atomic.AtomicLong(0L)
+                val workerB = Thread {
+                    newTokenHolder.set(coordinator.newSelectionToken())
+                    workerBCompleted.countDown()
+                }
+                workerB.start()
+
+                // Worker B cannot complete while worker A holds the coordinator lock.
+                assertFalse(
+                    "worker B must wait for worker A to release the lock",
+                    workerBCompleted.await(200, java.util.concurrent.TimeUnit.MILLISECONDS),
+                )
+
+                release.countDown()
+                assertTrue("worker A callback must complete", workerADone.await(5, java.util.concurrent.TimeUnit.SECONDS))
+                assertTrue("worker A callback must have run to completion", callbackCompleted)
+
+                assertTrue("worker B must complete after release", workerBCompleted.await(5, java.util.concurrent.TimeUnit.SECONDS))
+                val newToken = newTokenHolder.get()
+                assertTrue("newer token must be greater than the original", newToken > token)
+                assertFalse("original token must no longer be current", coordinator.isCurrent(token))
+                assertTrue("newer token must be current", coordinator.isCurrent(newToken))
+
+                workerA.join(5_000)
+                workerB.join(5_000)
+                assertFalse("worker A must have terminated", workerA.isAlive)
+                assertFalse("worker B must have terminated", workerB.isAlive)
+            } finally {
+                scope.cancel()
+            }
+        }
+
+    @Test
     fun `a failed resolution reports once and does not wedge the next selection`() =
         runBlocking {
             val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)

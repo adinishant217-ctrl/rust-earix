@@ -214,14 +214,14 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
         // The token is taken at tap time, so any newer selection from Search,
         // Library, history or Home invalidates this radio request before it can
         // touch the queue.
-        val token = playback.newSelectionToken()
+        val token = newSelectionToken()
         viewModelScope.launch {
             _state.update { it.copy(status = "Starting radio…", error = null) }
             val related =
                 withContext(Dispatchers.IO) {
                     runCatching { earix.music.radio(result.videoId) }.getOrNull()
                 }
-            if (!playback.isCurrent(token)) return@launch
+            if (!isSelectionCurrent(token)) return@launch
 
             if (related == null) {
                 toast("Radio unavailable — playing only \"${result.title}\".")
@@ -274,6 +274,63 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
 
     fun previous() = stepQueue(forward = false)
 
+    private fun newSelectionToken(): Long = playback.newSelectionToken()
+
+    private fun isSelectionCurrent(token: Long): Boolean = playback.isCurrent(token)
+
+    /**
+     * Jump to [index] in the current queue (shuffle-aware via Rust play_at).
+     * Serialized with other queue mutations; reuses the existing playback
+     * coordinator so stream resolution and lyrics loading behave exactly like
+     * a normal track selection.
+     */
+    fun playAt(index: Int, expectedRevision: Long? = null) {
+        val wasCurrent = _state.value.currentTrack?.videoId
+        val token = newSelectionToken()
+        viewModelScope.launch {
+            var committed: QueueSnapshot? = null
+            val targetHolder = arrayOf<Track?>(null)
+            val snapshot =
+                queue.playAt(
+                    index = index,
+                    expectedRevision = expectedRevision,
+                    isStillCurrent = { isSelectionCurrent(token) },
+                    commit = { snap ->
+                        var adopted = false
+                        val ran =
+                            playback.runIfCurrent(token) {
+                                val target =
+                                    snap.items.firstOrNull { it.videoId == snap.currentVideoId }
+                                        ?: snap.items.getOrNull(index)
+                                targetHolder[0] = target
+                                _state.update { current ->
+                                    if (queue.newer(current.queue, snap) == null) return@update current
+                                    adopted = true
+                                    current.copy(queue = snap, currentTrack = target ?: current.currentTrack)
+                                }
+                                if (adopted) committed = snap
+                            }
+                        ran && adopted
+                    },
+                    reconcile = { snap ->
+                        _state.update { current ->
+                            val candidate = queue.newer(current.queue, snap) ?: return@update current
+                            current.copy(queue = candidate)
+                        }
+                    },
+                ) ?: return@launch
+            if (!isActive) return@launch
+            if (!isSelectionCurrent(token)) return@launch
+            if (committed == null) return@launch
+            val target = targetHolder[0] ?: snapshot.items.getOrNull(index)
+            if (target != null && target.videoId != wasCurrent) {
+                playCurrentIfCurrent(token)
+            } else {
+                playback.runIfCurrent(token) { controller?.play() }
+            }
+        }
+    }
+
     /**
      * Moves the queue by one entry, serialized with every other queue mutation.
      *
@@ -284,19 +341,76 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
      */
     private fun stepQueue(forward: Boolean) {
         val epoch = queue.epoch
-        val token = playback.newSelectionToken()
+        val token = newSelectionToken()
         viewModelScope.launch {
-            val outcome = if (forward) queue.advance(epoch) else queue.previous(epoch)
+            var committed: QueueSnapshot? = null
+            val outcome =
+                if (forward) {
+                    queue.advance(
+                        expectedEpoch = epoch,
+                        isStillCurrent = { isSelectionCurrent(token) },
+                        commit = { snap ->
+                            run {
+                                var adopted = false
+                                val ran =
+                                    playback.runIfCurrent(token) {
+                                        val target = snap.items.firstOrNull { it.videoId == snap.currentVideoId }
+                                        _state.update { current ->
+                                            if (queue.newer(current.queue, snap) == null) return@update current
+                                            adopted = true
+                                            current.copy(queue = snap, currentTrack = target ?: current.currentTrack)
+                                        }
+                                        if (adopted) committed = snap
+                                    }
+                                ran && adopted
+                            }
+                        },
+                        reconcile = { snap ->
+                            _state.update { current ->
+                                val candidate = queue.newer(current.queue, snap) ?: return@update current
+                                current.copy(queue = candidate)
+                            }
+                        },
+                    )
+                } else {
+                    queue.previous(
+                        expectedEpoch = epoch,
+                        isStillCurrent = { isSelectionCurrent(token) },
+                        commit = { snap ->
+                            run {
+                                var adopted = false
+                                val ran =
+                                    playback.runIfCurrent(token) {
+                                        val target = snap.items.firstOrNull { it.videoId == snap.currentVideoId }
+                                        _state.update { current ->
+                                            if (queue.newer(current.queue, snap) == null) return@update current
+                                            adopted = true
+                                            current.copy(queue = snap, currentTrack = target ?: current.currentTrack)
+                                        }
+                                        if (adopted) committed = snap
+                                    }
+                                ran && adopted
+                            }
+                        },
+                        reconcile = { snap ->
+                            _state.update { current ->
+                                val candidate = queue.newer(current.queue, snap) ?: return@update current
+                                current.copy(queue = candidate)
+                            }
+                        },
+                    )
+                }
             if (outcome == null) return@launch
+            if (!isActive) return@launch
+            if (committed == null) return@launch
             // A newer selection arrived while the queue was moving: it owns the
             // player now, so this press must not start or pause anything.
-            if (!playback.isCurrent(token)) return@launch
-            val target =
-                outcome.snapshot.items.firstOrNull {
-                    it.videoId == outcome.snapshot.currentVideoId
-                }
-            if (!adoptQueue(outcome.snapshot, target)) return@launch
-            if (outcome.playing) playCurrent() else controller?.pause()
+            if (!isSelectionCurrent(token)) return@launch
+            if (outcome.playing) {
+                playCurrentIfCurrent(token)
+            } else {
+                playback.runIfCurrent(token) { controller?.pause() }
+            }
         }
     }
 
@@ -339,10 +453,13 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
         return adopted
     }
 
-    /** Restart the already-current queue item (crossfade, stream refresh). */
-    private fun playCurrent() {
-        val track = _state.value.currentTrack ?: return
-        playback.submit(PlaybackJob(track = track))
+    /**
+     * Starts the currently selected track only while [token] is still the newest
+     * selection. Returns whether the playback job was actually submitted.
+     */
+    private fun playCurrentIfCurrent(token: Long): Boolean {
+        val track = _state.value.currentTrack ?: return false
+        return playback.submitIfCurrent(token, PlaybackJob(track = track))
     }
 
     private suspend fun resolvePlayback(job: PlaybackJob): PreparedPlayback {
@@ -438,7 +555,7 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
             // outgoing track, or one that arrives while a newer selection is
             // pending, is dropped instead of being submitted as a new selection.
             val refresh =
-                activePlayback.refreshJob(mediaId) { token -> playback.isCurrent(token) }
+                activePlayback.refreshJob(mediaId) { token -> isSelectionCurrent(token) }
                     ?: return
             if (!playback.submitIfCurrent(activePlayback.token(), refresh)) return
             _state.update { it.copy(status = "Refreshing stream URL…") }

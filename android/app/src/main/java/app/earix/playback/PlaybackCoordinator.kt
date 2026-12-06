@@ -80,6 +80,22 @@ class PlaybackCoordinator(
     fun isCurrent(token: Long): Boolean = synchronized(lock) { token == latest }
 
     /**
+     * Runs [block] only while [token] is still the newest selection.
+     *
+     * The coordinator lock is held for the whole call, so a newer selection
+     * cannot be recorded between the check and the callback. Stale tokens are
+     * rejected without executing [block]. The callback must be non-suspending
+     * and must not submit to this coordinator, create tokens, or acquire the
+     * QueueEngine mutex.
+     */
+    fun runIfCurrent(token: Long, block: () -> Unit): Boolean =
+        synchronized(lock) {
+            if (token != latest) return@synchronized false
+            block()
+            true
+        }
+
+    /**
      * The newest selection id, or 0 while nothing has been selected.
      *
      * It is also the record of "has a user selected anything yet": every search
