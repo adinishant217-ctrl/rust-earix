@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [implementation-test]
+    branches: [implementation-test, intro-video]
   pull_request:
     branches: [main]
   workflow_dispatch:
