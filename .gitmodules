@@ -1,0 +1,3 @@
+[submodule "aeri"]
+	path = aeri
+	url = https://github.com/Grace-Rasaily780/ytm-rs.git

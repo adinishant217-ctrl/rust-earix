@@ -1,0 +1,77 @@
+name: Aeri Android beta
+
+on:
+  push:
+    branches: [aeri-android-beta]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: aeri-android-beta-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  android:
+    name: Build Aeri Android arm64 APK
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout pinned Aeri source
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Install Android SDK and NDK
+        run: |
+          SDK="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          echo "ANDROID_HOME=$SDK" >> "$GITHUB_ENV"
+          echo "ANDROID_NDK_HOME=$SDK/ndk/27.1.12297006" >> "$GITHUB_ENV"
+          echo "sdk.dir=$SDK" > aeri/android/local.properties
+          SDKMANAGER="$(command -v sdkmanager || echo "$SDK/cmdline-tools/latest/bin/sdkmanager")"
+          yes | "$SDKMANAGER" --licenses >/dev/null || true
+          "$SDKMANAGER" "platforms;android-35" "build-tools;35.0.0" "ndk;27.1.12297006"
+
+      - name: Install Rust Android target
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android
+
+      - name: Install cargo-ndk
+        uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-ndk
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+
+      - name: Build optimized Android APK
+        env:
+          NO_INSTALL: '1'
+          RELEASE: '1'
+        run: |
+          chmod +x aeri/android/build.sh
+          sh aeri/android/build.sh
+
+      - name: Verify APK
+        run: |
+          APK=aeri/android/app/build/outputs/apk/release/app-release.apk
+          test -s "$APK"
+          unzip -l "$APK" | grep -q 'lib/arm64-v8a/libytm_rs.so'
+          echo "Built APK size: $(stat -c%s "$APK") bytes"
+
+      - name: Upload installable beta APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: aeri-android-beta-arm64
+          path: aeri/android/app/build/outputs/apk/release/app-release.apk
+          if-no-files-found: error
+          retention-days: 30
