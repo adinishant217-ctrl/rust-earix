@@ -21,3 +21,6 @@ YouTube/YouTube Music availability and extraction are not guaranteed. Network, r
 
 - `aeri/`: pinned upstream Aeri Rust application and experimental Android port.
 - `.github/workflows/android-beta.yml`: arm64 Android beta build and artifact upload.
+
+
+Beta build workflow: `.github/workflows/android-beta.yml`.
